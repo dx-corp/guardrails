@@ -26,6 +26,15 @@ func main() {
 	if err := cfg.ValidateDaemon(); err != nil {
 		log.Fatalf("invalid daemon configuration: %v", err)
 	}
+	var platform *auth.Deixic
+	if cfg.Deixic {
+		var err error
+		platform, err = auth.NewDeixic(cfg.CredentialFile)
+		if err != nil {
+			log.Fatalf("load Deixic bindings: %v", err)
+		}
+		cfg.DataFile = platform.StorePath(cfg.DataFile)
+	}
 	ruleStore, err := store.Open(cfg.DataFile)
 	if err != nil {
 		log.Fatalf("open store: %v", err)
@@ -65,6 +74,8 @@ func main() {
 	serverOptions := []server.Option{server.WithMaxBodyBytes(cfg.MaxBodyBytes)}
 	if cfg.AuthDisabled {
 		serverOptions = append(serverOptions, server.WithLocalAuth())
+	} else if platform != nil {
+		serverOptions = append(serverOptions, server.WithAuthenticator(platform))
 	} else {
 		authenticator, loadErr := auth.NewFileAuthenticator(cfg.CredentialFile)
 		if loadErr != nil {

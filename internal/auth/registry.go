@@ -102,22 +102,32 @@ func (a *FileAuthenticator) Middleware(next http.Handler) http.Handler { return 
 
 // LoadRegistry reads and validates a registry that is not group/world accessible.
 func LoadRegistry(path string) (*Registry, error) {
+	file, err := openPrivateFile(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return decodeRegistry(file)
+}
+func openPrivateFile(path string) (*os.File, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open credential registry: %w", err)
 	}
-	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
+		file.Close()
 		return nil, fmt.Errorf("stat credential registry: %w", err)
 	}
 	if !info.Mode().IsRegular() {
+		file.Close()
 		return nil, errors.New("credential registry must be a regular file")
 	}
 	if info.Mode().Perm()&0o077 != 0 {
+		file.Close()
 		return nil, errors.New("credential registry must not be accessible by group or others")
 	}
-	return decodeRegistry(file)
+	return file, nil
 }
 
 func decodeRegistry(reader io.Reader) (*Registry, error) {

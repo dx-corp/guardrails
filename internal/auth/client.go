@@ -23,7 +23,7 @@ func NewHTTPClientWithTimeout(token string, responseHeaderTimeout time.Duration)
 	transport.ResponseHeaderTimeout = responseHeaderTimeout
 	transport.ExpectContinueTimeout = time.Second
 	transport.IdleConnTimeout = 90 * time.Second
-	return &http.Client{Transport: bearerTransport{token: strings.TrimSpace(token), base: transport}}
+	return &http.Client{CheckRedirect: noRedirect, Transport: bearerTransport{token: strings.TrimSpace(token), base: transport}}
 }
 
 type bearerTransport struct {

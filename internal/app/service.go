@@ -160,10 +160,22 @@ func (s *Service) WatchRuleset(ctx context.Context, req *connect.Request[roomv1.
 		return err
 	}
 	lastVersion := req.Msg.GetCurrentVersion()
+	var previous *roomv1.ManagedGuidance
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
-		ruleset := scopedRuleset(s.store.ActiveRulesetIfChanged(lastVersion), principal)
+		if principal.Guidance != nil && previous != nil {
+			principal, err = auth.Refresh(ctx, principal)
+			if err != nil {
+				return connect.NewError(connect.CodeUnauthenticated, auth.ErrUnauthenticated)
+			}
+		}
+		source := s.store.ActiveRulesetIfChanged(lastVersion)
+		if !proto.Equal(previous, principal.Guidance) {
+			source = s.store.ActiveRuleset()
+		}
+		previous = principal.Guidance
+		ruleset := scopedRuleset(source, principal)
 		if ruleset != nil {
 			if err := stream.Send(&roomv1.WatchRulesetResponse{Ruleset: ruleset}); err != nil {
 				return err
@@ -847,6 +859,7 @@ func scopedRuleset(source *roomv1.RulesetVersion, principal auth.Principal) *roo
 	}
 	view := proto.Clone(source).(*roomv1.RulesetVersion)
 	view.SourceHash = source.GetHash()
+	view.ManagedGuidance = principal.Guidance
 	view.AuthorizedScope = &roomv1.AuthorizationScope{CredentialId: principal.ID, SubjectId: principal.ID, WorkspaceId: principal.Scope.WorkspaceID, Repository: principal.Scope.Repository, AgentType: principal.Scope.AgentID}
 	filtered := make([]*roomv1.Rule, 0, len(view.GetRules()))
 	contextInfo := &roomv1.EvaluationContext{WorkspaceId: principal.Scope.WorkspaceID, Repository: principal.Scope.Repository, AgentType: principal.Scope.AgentID}

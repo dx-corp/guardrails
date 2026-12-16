@@ -20,6 +20,7 @@ type Config struct {
 	ControlPlaneURL      string
 	CredentialFile       string
 	AuthDisabled         bool
+	Deixic               bool
 	TokenFile            string
 	AnalyzerID           string
 	AnalyzerVersion      string
@@ -51,7 +52,8 @@ func Load() Config {
 	analyzerArgs, analyzerArgsValid := jsonStringSlice(os.Getenv("ROOM_ANALYZER_ARGS"))
 	analyzerSignals, analyzerSignalsValid := jsonStringSlice(os.Getenv("ROOM_ANALYZER_COVERED_SIGNALS"))
 	analyzerTimeout, analyzerTimeoutValid := envDuration("ROOM_ANALYZER_TIMEOUT", 30*time.Second)
-	authDisabled, authModeValid := authMode(os.Getenv("ROOM_AUTH_MODE"))
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ROOM_AUTH_MODE")))
+	authDisabled, authModeValid := authMode(mode)
 	auditOnly, auditOnlyValid := envBool("ROOM_AUDIT_ONLY", false)
 	readTimeout, readTimeoutValid := envDuration("ROOM_READ_TIMEOUT", 15*time.Second)
 	writeTimeout, writeTimeoutValid := envDuration("ROOM_WRITE_TIMEOUT", 60*time.Second)
@@ -66,6 +68,7 @@ func Load() Config {
 		ControlPlaneURL:      envOr("ROOM_CONTROL_PLANE_URL", serverURL),
 		CredentialFile:       envOr("ROOM_CREDENTIAL_FILE", "room-credentials.json"),
 		AuthDisabled:         authDisabled,
+		Deixic:               mode == "deixic",
 		TokenFile:            strings.TrimSpace(os.Getenv("ROOM_TOKEN_FILE")),
 		AnalyzerID:           envOr("ROOM_ANALYZER_ID", "room.external"),
 		AnalyzerVersion:      envOr("ROOM_ANALYZER_VERSION", "1"),
@@ -88,7 +91,7 @@ func Load() Config {
 		MaxBodyBytes:         maxBodyBytes,
 	}
 	if !authModeValid {
-		cfg.commonParseErrors = append(cfg.commonParseErrors, "ROOM_AUTH_MODE must be required or disabled")
+		cfg.commonParseErrors = append(cfg.commonParseErrors, "ROOM_AUTH_MODE must be required, deixic or disabled")
 	}
 	if !readTimeoutValid {
 		cfg.serverParseErrors = append(cfg.serverParseErrors, "ROOM_READ_TIMEOUT must be a duration")
@@ -280,7 +283,7 @@ func envOr(key, fallback string) string {
 
 func authMode(value string) (bool, bool) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", "required":
+	case "", "required", "deixic":
 		return false, true
 	case "disabled":
 		return true, true

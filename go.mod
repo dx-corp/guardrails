@@ -3,12 +3,13 @@ module github.com/haasonsaas/room
 go 1.26.0
 
 require (
-	connectrpc.com/connect v1.19.1
+	connectrpc.com/connect v1.21.1
 	connectrpc.com/grpcreflect v1.3.0
+	github.com/dx-corp/deixic-go v0.0.0-20261216070442-f4ae3c4b0927
 	github.com/modelcontextprotocol/go-sdk v1.5.0
-	golang.org/x/sys v0.44.0
-	google.golang.org/protobuf v1.36.11
 	go.yaml.in/yaml/v3 v3.0.4
+	golang.org/x/sys v0.44.0
+	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.53.0
 )
 

@@ -2844,6 +2844,8 @@ type RulesetVersion struct {
 	McpPolicy       *McpCompliancePolicy   `protobuf:"bytes,9,opt,name=mcp_policy,json=mcpPolicy,proto3" json:"mcp_policy,omitempty"`
 	AuthorizedScope *AuthorizationScope    `protobuf:"bytes,10,opt,name=authorized_scope,json=authorizedScope,proto3" json:"authorized_scope,omitempty"`
 	SourceHash      string                 `protobuf:"bytes,11,opt,name=source_hash,json=sourceHash,proto3" json:"source_hash,omitempty"`
+	// Live workspace guidance, separate from executable analyzer rules.
+	ManagedGuidance *ManagedGuidance `protobuf:"bytes,12,opt,name=managed_guidance,json=managedGuidance,proto3" json:"managed_guidance,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -2953,6 +2955,13 @@ func (x *RulesetVersion) GetSourceHash() string {
 		return x.SourceHash
 	}
 	return ""
+}
+
+func (x *RulesetVersion) GetManagedGuidance() *ManagedGuidance {
+	if x != nil {
+		return x.ManagedGuidance
+	}
+	return nil
 }
 
 type AuthorizationScope struct {
@@ -7895,6 +7904,142 @@ func (x *StoreSnapshot) GetDraftMcpPolicy() *McpCompliancePolicy {
 	return nil
 }
 
+type ManagedGuidance struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrganizationId string                 `protobuf:"bytes,1,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	WorkspaceId    string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Version        uint64                 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	Rules          []*ManagedRule         `protobuf:"bytes,4,rep,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ManagedGuidance) Reset() {
+	*x = ManagedGuidance{}
+	mi := &file_room_v1_rules_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManagedGuidance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManagedGuidance) ProtoMessage() {}
+
+func (x *ManagedGuidance) ProtoReflect() protoreflect.Message {
+	mi := &file_room_v1_rules_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManagedGuidance.ProtoReflect.Descriptor instead.
+func (*ManagedGuidance) Descriptor() ([]byte, []int) {
+	return file_room_v1_rules_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *ManagedGuidance) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ManagedGuidance) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ManagedGuidance) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ManagedGuidance) GetRules() []*ManagedRule {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+type ManagedRule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	BodyMarkdown  string                 `protobuf:"bytes,3,opt,name=body_markdown,json=bodyMarkdown,proto3" json:"body_markdown,omitempty"`
+	Scope         string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManagedRule) Reset() {
+	*x = ManagedRule{}
+	mi := &file_room_v1_rules_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManagedRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManagedRule) ProtoMessage() {}
+
+func (x *ManagedRule) ProtoReflect() protoreflect.Message {
+	mi := &file_room_v1_rules_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManagedRule.ProtoReflect.Descriptor instead.
+func (*ManagedRule) Descriptor() ([]byte, []int) {
+	return file_room_v1_rules_proto_rawDescGZIP(), []int{95}
+}
+
+func (x *ManagedRule) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ManagedRule) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ManagedRule) GetBodyMarkdown() string {
+	if x != nil {
+		return x.BodyMarkdown
+	}
+	return ""
+}
+
+func (x *ManagedRule) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
 var File_room_v1_rules_proto protoreflect.FileDescriptor
 
 const file_room_v1_rules_proto_rawDesc = "" +
@@ -8015,7 +8160,7 @@ const file_room_v1_rules_proto_rawDesc = "" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x123\n" +
 	"\btriggers\x18\x0e \x03(\v2\x17.room.v1.SignalSelectorR\btriggers\x12@\n" +
 	"\x11required_coverage\x18\x0f \x03(\x0e2\x13.room.v1.SignalKindR\x10requiredCoverage\x12:\n" +
-	"\rrollout_stage\x18\x10 \x01(\x0e2\x15.room.v1.RolloutStageR\frolloutStage\"\xb6\x03\n" +
+	"\rrollout_stage\x18\x10 \x01(\x0e2\x15.room.v1.RolloutStageR\frolloutStage\"\xfb\x03\n" +
 	"\x0eRulesetVersion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x12\n" +
@@ -8030,7 +8175,8 @@ const file_room_v1_rules_proto_rawDesc = "" +
 	"\x10authorized_scope\x18\n" +
 	" \x01(\v2\x1b.room.v1.AuthorizationScopeR\x0fauthorizedScope\x12\x1f\n" +
 	"\vsource_hash\x18\v \x01(\tR\n" +
-	"sourceHash\"\xba\x01\n" +
+	"sourceHash\x12C\n" +
+	"\x10managed_guidance\x18\f \x01(\v2\x18.room.v1.ManagedGuidanceR\x0fmanagedGuidance\"\xba\x01\n" +
 	"\x12AuthorizationScope\x12#\n" +
 	"\rcredential_id\x18\x01 \x01(\tR\fcredentialId\x12\x1d\n" +
 	"\n" +
@@ -8445,7 +8591,17 @@ const file_room_v1_rules_proto_rawDesc = "" +
 	"\bversions\x18\x02 \x03(\v2\x17.room.v1.RulesetVersionR\bversions\x12%\n" +
 	"\x0eactive_version\x18\x03 \x01(\x05R\ractiveVersion\x12!\n" +
 	"\fnext_version\x18\x04 \x01(\x05R\vnextVersion\x12F\n" +
-	"\x10draft_mcp_policy\x18\x05 \x01(\v2\x1c.room.v1.McpCompliancePolicyR\x0edraftMcpPolicy*\x88\x01\n" +
+	"\x10draft_mcp_policy\x18\x05 \x01(\v2\x1c.room.v1.McpCompliancePolicyR\x0edraftMcpPolicy\"\xa3\x01\n" +
+	"\x0fManagedGuidance\x12'\n" +
+	"\x0forganization_id\x18\x01 \x01(\tR\x0eorganizationId\x12!\n" +
+	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\x04R\aversion\x12*\n" +
+	"\x05rules\x18\x04 \x03(\v2\x14.room.v1.ManagedRuleR\x05rules\"n\n" +
+	"\vManagedRule\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12#\n" +
+	"\rbody_markdown\x18\x03 \x01(\tR\fbodyMarkdown\x12\x14\n" +
+	"\x05scope\x18\x04 \x01(\tR\x05scope*\x88\x01\n" +
 	"\bSeverity\x12\x18\n" +
 	"\x14SEVERITY_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSEVERITY_INFO\x10\x01\x12\x10\n" +
@@ -8701,7 +8857,7 @@ func file_room_v1_rules_proto_rawDescGZIP() []byte {
 }
 
 var file_room_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 26)
-var file_room_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 94)
+var file_room_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 96)
 var file_room_v1_rules_proto_goTypes = []any{
 	(Severity)(0),                                     // 0: room.v1.Severity
 	(Decision)(0),                                     // 1: room.v1.Decision
@@ -8823,7 +8979,9 @@ var file_room_v1_rules_proto_goTypes = []any{
 	(*ReportEvaluationRequest)(nil),                   // 117: room.v1.ReportEvaluationRequest
 	(*ReportEvaluationResponse)(nil),                  // 118: room.v1.ReportEvaluationResponse
 	(*StoreSnapshot)(nil),                             // 119: room.v1.StoreSnapshot
-	(*timestamppb.Timestamp)(nil),                     // 120: google.protobuf.Timestamp
+	(*ManagedGuidance)(nil),                           // 120: room.v1.ManagedGuidance
+	(*ManagedRule)(nil),                               // 121: room.v1.ManagedRule
+	(*timestamppb.Timestamp)(nil),                     // 122: google.protobuf.Timestamp
 }
 var file_room_v1_rules_proto_depIdxs = []int32{
 	2,   // 0: room.v1.RuleCheck.kind:type_name -> room.v1.CheckKind
@@ -8852,196 +9010,198 @@ var file_room_v1_rules_proto_depIdxs = []int32{
 	0,   // 23: room.v1.Rule.severity:type_name -> room.v1.Severity
 	26,  // 24: room.v1.Rule.scope:type_name -> room.v1.RuleScope
 	27,  // 25: room.v1.Rule.checks:type_name -> room.v1.RuleCheck
-	120, // 26: room.v1.Rule.created_at:type_name -> google.protobuf.Timestamp
-	120, // 27: room.v1.Rule.updated_at:type_name -> google.protobuf.Timestamp
+	122, // 26: room.v1.Rule.created_at:type_name -> google.protobuf.Timestamp
+	122, // 27: room.v1.Rule.updated_at:type_name -> google.protobuf.Timestamp
 	34,  // 28: room.v1.Rule.triggers:type_name -> room.v1.SignalSelector
 	5,   // 29: room.v1.Rule.required_coverage:type_name -> room.v1.SignalKind
 	24,  // 30: room.v1.Rule.rollout_stage:type_name -> room.v1.RolloutStage
 	14,  // 31: room.v1.RulesetVersion.status:type_name -> room.v1.RulesetStatus
 	41,  // 32: room.v1.RulesetVersion.rules:type_name -> room.v1.Rule
-	120, // 33: room.v1.RulesetVersion.published_at:type_name -> google.protobuf.Timestamp
+	122, // 33: room.v1.RulesetVersion.published_at:type_name -> google.protobuf.Timestamp
 	37,  // 34: room.v1.RulesetVersion.mcp_policy:type_name -> room.v1.McpCompliancePolicy
 	43,  // 35: room.v1.RulesetVersion.authorized_scope:type_name -> room.v1.AuthorizationScope
-	44,  // 36: room.v1.EvaluationInput.context:type_name -> room.v1.EvaluationContext
-	3,   // 37: room.v1.EvaluationInput.phase:type_name -> room.v1.AnalysisPhase
-	0,   // 38: room.v1.RuleMatch.severity:type_name -> room.v1.Severity
-	24,  // 39: room.v1.RuleMatch.rollout_stage:type_name -> room.v1.RolloutStage
-	1,   // 40: room.v1.EvaluationResult.decision:type_name -> room.v1.Decision
-	0,   // 41: room.v1.EvaluationResult.highest_severity:type_name -> room.v1.Severity
-	46,  // 42: room.v1.EvaluationResult.matches:type_name -> room.v1.RuleMatch
-	4,   // 43: room.v1.EvaluationResult.analysis_status:type_name -> room.v1.AnalysisStatus
-	32,  // 44: room.v1.EvaluationResult.analyzer_receipts:type_name -> room.v1.AnalyzerReceipt
-	35,  // 45: room.v1.EvaluationResult.gaps:type_name -> room.v1.EvaluationGap
-	7,   // 46: room.v1.AuditEvent.kind:type_name -> room.v1.AuditEventKind
-	120, // 47: room.v1.AuditEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	1,   // 48: room.v1.AuditEvent.decision:type_name -> room.v1.Decision
-	0,   // 49: room.v1.AuditEvent.highest_severity:type_name -> room.v1.Severity
-	4,   // 50: room.v1.AuditEvent.analysis_status:type_name -> room.v1.AnalysisStatus
-	39,  // 51: room.v1.AuditEvent.mcp_invocation:type_name -> room.v1.McpInvocation
-	49,  // 52: room.v1.AuditEvent.mcp_elicitation:type_name -> room.v1.McpElicitationReceipt
-	8,   // 53: room.v1.McpElicitationReceipt.mode:type_name -> room.v1.McpElicitationMode
-	9,   // 54: room.v1.McpElicitationReceipt.purpose:type_name -> room.v1.McpElicitationPurpose
-	10,  // 55: room.v1.McpElicitationReceipt.action:type_name -> room.v1.McpElicitationAction
-	11,  // 56: room.v1.McpElicitationReceipt.resolution:type_name -> room.v1.McpResolutionAction
-	120, // 57: room.v1.McpElicitationReceipt.occurred_at:type_name -> google.protobuf.Timestamp
-	24,  // 58: room.v1.McpElicitationReceipt.target_rollout_stage:type_name -> room.v1.RolloutStage
-	120, // 59: room.v1.McpElicitationReceipt.expected_candidate_updated_at:type_name -> google.protobuf.Timestamp
-	21,  // 60: room.v1.ReviewOutcome.kind:type_name -> room.v1.ReviewOutcomeKind
-	120, // 61: room.v1.ReviewOutcome.occurred_at:type_name -> google.protobuf.Timestamp
-	22,  // 62: room.v1.ReviewAdjudication.verdict:type_name -> room.v1.AdjudicationVerdict
-	120, // 63: room.v1.ReviewAdjudication.occurred_at:type_name -> google.protobuf.Timestamp
-	50,  // 64: room.v1.ReviewFinding.source:type_name -> room.v1.ReviewSource
-	15,  // 65: room.v1.ReviewFinding.claim_kind:type_name -> room.v1.ReviewClaimKind
-	0,   // 66: room.v1.ReviewFinding.severity:type_name -> room.v1.Severity
-	51,  // 67: room.v1.ReviewFinding.outcomes:type_name -> room.v1.ReviewOutcome
-	52,  // 68: room.v1.ReviewFinding.adjudications:type_name -> room.v1.ReviewAdjudication
-	120, // 69: room.v1.ReviewFinding.created_at:type_name -> google.protobuf.Timestamp
-	120, // 70: room.v1.ReviewFinding.updated_at:type_name -> google.protobuf.Timestamp
-	50,  // 71: room.v1.ReviewHypothesis.source:type_name -> room.v1.ReviewSource
-	15,  // 72: room.v1.ReviewHypothesis.claim_kind:type_name -> room.v1.ReviewClaimKind
-	28,  // 73: room.v1.ReviewHypothesis.affected_locations:type_name -> room.v1.SourceLocation
-	30,  // 74: room.v1.ReviewHypothesis.producer:type_name -> room.v1.AnalyzerIdentity
-	0,   // 75: room.v1.ReviewHypothesis.severity:type_name -> room.v1.Severity
-	120, // 76: room.v1.ReviewHypothesis.created_at:type_name -> google.protobuf.Timestamp
-	16,  // 77: room.v1.ReviewEvidenceRef.kind:type_name -> room.v1.ReviewEvidenceKind
-	28,  // 78: room.v1.ReviewEvidenceRef.location:type_name -> room.v1.SourceLocation
-	30,  // 79: room.v1.ReviewVerifierIdentity.analyzer:type_name -> room.v1.AnalyzerIdentity
-	17,  // 80: room.v1.ReviewVerifierIdentity.kind:type_name -> room.v1.ReviewVerifierKind
-	15,  // 81: room.v1.ReviewVerifierIdentity.covered_claims:type_name -> room.v1.ReviewClaimKind
-	56,  // 82: room.v1.ReviewVerificationReceipt.verifier:type_name -> room.v1.ReviewVerifierIdentity
-	18,  // 83: room.v1.ReviewVerificationReceipt.status:type_name -> room.v1.ReviewVerificationStatus
-	19,  // 84: room.v1.ReviewVerificationReceipt.reason:type_name -> room.v1.ReviewVerificationReason
-	55,  // 85: room.v1.ReviewVerificationReceipt.evidence:type_name -> room.v1.ReviewEvidenceRef
-	120, // 86: room.v1.ReviewVerificationReceipt.completed_at:type_name -> google.protobuf.Timestamp
-	54,  // 87: room.v1.VerifiedReviewFinding.hypothesis:type_name -> room.v1.ReviewHypothesis
-	57,  // 88: room.v1.VerifiedReviewFinding.receipt:type_name -> room.v1.ReviewVerificationReceipt
-	20,  // 89: room.v1.ReviewCompilationResult.status:type_name -> room.v1.ReviewCompilationStatus
-	19,  // 90: room.v1.ReviewCompilationResult.reason:type_name -> room.v1.ReviewVerificationReason
-	58,  // 91: room.v1.ReviewCompilationResult.finding:type_name -> room.v1.VerifiedReviewFinding
-	15,  // 92: room.v1.PolicyCandidate.claim_kind:type_name -> room.v1.ReviewClaimKind
-	23,  // 93: room.v1.PolicyCandidate.artifact_kind:type_name -> room.v1.PolicyArtifactKind
-	41,  // 94: room.v1.PolicyCandidate.proposed_rule:type_name -> room.v1.Rule
-	60,  // 95: room.v1.PolicyCandidate.metrics:type_name -> room.v1.PolicyMetrics
-	24,  // 96: room.v1.PolicyCandidate.rollout_stage:type_name -> room.v1.RolloutStage
-	120, // 97: room.v1.PolicyCandidate.created_at:type_name -> google.protobuf.Timestamp
-	120, // 98: room.v1.PolicyCandidate.updated_at:type_name -> google.protobuf.Timestamp
-	62,  // 99: room.v1.PolicyReplayRun.cases:type_name -> room.v1.ReplayCaseResult
-	60,  // 100: room.v1.PolicyReplayRun.metrics:type_name -> room.v1.PolicyMetrics
-	120, // 101: room.v1.PolicyReplayRun.started_at:type_name -> google.protobuf.Timestamp
-	120, // 102: room.v1.PolicyReplayRun.completed_at:type_name -> google.protobuf.Timestamp
-	25,  // 103: room.v1.TuningDecision.action:type_name -> room.v1.TuningActionKind
-	120, // 104: room.v1.TuningDecision.occurred_at:type_name -> google.protobuf.Timestamp
-	41,  // 105: room.v1.CreateRuleRequest.rule:type_name -> room.v1.Rule
-	41,  // 106: room.v1.CreateRuleResponse.rule:type_name -> room.v1.Rule
-	41,  // 107: room.v1.UpdateRuleRequest.rule:type_name -> room.v1.Rule
-	41,  // 108: room.v1.UpdateRuleResponse.rule:type_name -> room.v1.Rule
-	44,  // 109: room.v1.ListRulesRequest.context:type_name -> room.v1.EvaluationContext
-	41,  // 110: room.v1.ListRulesResponse.rules:type_name -> room.v1.Rule
-	41,  // 111: room.v1.PreviewRulesetRequest.rules:type_name -> room.v1.Rule
-	45,  // 112: room.v1.PreviewRulesetRequest.input:type_name -> room.v1.EvaluationInput
-	47,  // 113: room.v1.PreviewRulesetResponse.result:type_name -> room.v1.EvaluationResult
-	42,  // 114: room.v1.PublishRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
-	42,  // 115: room.v1.RollbackRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
-	37,  // 116: room.v1.GetMcpPolicyResponse.policy:type_name -> room.v1.McpCompliancePolicy
-	37,  // 117: room.v1.UpdateMcpPolicyRequest.policy:type_name -> room.v1.McpCompliancePolicy
-	37,  // 118: room.v1.UpdateMcpPolicyResponse.policy:type_name -> room.v1.McpCompliancePolicy
-	7,   // 119: room.v1.ListAuditEventsRequest.kind:type_name -> room.v1.AuditEventKind
-	48,  // 120: room.v1.ListAuditEventsResponse.events:type_name -> room.v1.AuditEvent
-	49,  // 121: room.v1.RecordMcpElicitationRequest.receipt:type_name -> room.v1.McpElicitationReceipt
-	53,  // 122: room.v1.IngestReviewFindingRequest.finding:type_name -> room.v1.ReviewFinding
-	53,  // 123: room.v1.IngestReviewFindingResponse.finding:type_name -> room.v1.ReviewFinding
-	51,  // 124: room.v1.RecordReviewOutcomeRequest.outcome:type_name -> room.v1.ReviewOutcome
-	53,  // 125: room.v1.RecordReviewOutcomeResponse.finding:type_name -> room.v1.ReviewFinding
-	52,  // 126: room.v1.AdjudicateReviewFindingRequest.adjudication:type_name -> room.v1.ReviewAdjudication
-	53,  // 127: room.v1.AdjudicateReviewFindingResponse.finding:type_name -> room.v1.ReviewFinding
-	15,  // 128: room.v1.ListReviewFindingsRequest.claim_kind:type_name -> room.v1.ReviewClaimKind
-	53,  // 129: room.v1.ListReviewFindingsResponse.findings:type_name -> room.v1.ReviewFinding
-	61,  // 130: room.v1.InferPolicyCandidatesResponse.candidates:type_name -> room.v1.PolicyCandidate
-	24,  // 131: room.v1.ListPolicyCandidatesRequest.rollout_stage:type_name -> room.v1.RolloutStage
-	61,  // 132: room.v1.ListPolicyCandidatesResponse.candidates:type_name -> room.v1.PolicyCandidate
-	63,  // 133: room.v1.RunPolicyReplayResponse.replay:type_name -> room.v1.PolicyReplayRun
-	24,  // 134: room.v1.TransitionPolicyCandidateRequest.target_stage:type_name -> room.v1.RolloutStage
-	120, // 135: room.v1.TransitionPolicyCandidateRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
-	61,  // 136: room.v1.TransitionPolicyCandidateResponse.candidate:type_name -> room.v1.PolicyCandidate
-	120, // 137: room.v1.TunePolicyCandidateRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
-	61,  // 138: room.v1.TunePolicyCandidateResponse.candidate:type_name -> room.v1.PolicyCandidate
-	64,  // 139: room.v1.TunePolicyCandidateResponse.decision:type_name -> room.v1.TuningDecision
-	44,  // 140: room.v1.RuleAdminServiceGetActiveRulesetRequest.context:type_name -> room.v1.EvaluationContext
-	42,  // 141: room.v1.RuleAdminServiceGetActiveRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
-	44,  // 142: room.v1.AgentRulesServiceGetActiveRulesetRequest.context:type_name -> room.v1.EvaluationContext
-	42,  // 143: room.v1.AgentRulesServiceGetActiveRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
-	44,  // 144: room.v1.WatchRulesetRequest.context:type_name -> room.v1.EvaluationContext
-	42,  // 145: room.v1.WatchRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
-	45,  // 146: room.v1.EvaluatePlanRequest.input:type_name -> room.v1.EvaluationInput
-	47,  // 147: room.v1.EvaluatePlanResponse.result:type_name -> room.v1.EvaluationResult
-	45,  // 148: room.v1.EvaluateDiffRequest.input:type_name -> room.v1.EvaluationInput
-	47,  // 149: room.v1.EvaluateDiffResponse.result:type_name -> room.v1.EvaluationResult
-	44,  // 150: room.v1.EvaluateMcpInvocationRequest.context:type_name -> room.v1.EvaluationContext
-	39,  // 151: room.v1.EvaluateMcpInvocationRequest.invocation:type_name -> room.v1.McpInvocation
-	40,  // 152: room.v1.EvaluateMcpInvocationResponse.decision:type_name -> room.v1.McpInvocationDecision
-	47,  // 153: room.v1.ReportEvaluationRequest.result:type_name -> room.v1.EvaluationResult
-	41,  // 154: room.v1.StoreSnapshot.draft_rules:type_name -> room.v1.Rule
-	42,  // 155: room.v1.StoreSnapshot.versions:type_name -> room.v1.RulesetVersion
-	37,  // 156: room.v1.StoreSnapshot.draft_mcp_policy:type_name -> room.v1.McpCompliancePolicy
-	65,  // 157: room.v1.RuleAdminService.CreateRule:input_type -> room.v1.CreateRuleRequest
-	67,  // 158: room.v1.RuleAdminService.UpdateRule:input_type -> room.v1.UpdateRuleRequest
-	69,  // 159: room.v1.RuleAdminService.DeleteRule:input_type -> room.v1.DeleteRuleRequest
-	71,  // 160: room.v1.RuleAdminService.ListRules:input_type -> room.v1.ListRulesRequest
-	73,  // 161: room.v1.RuleAdminService.PreviewRuleset:input_type -> room.v1.PreviewRulesetRequest
-	75,  // 162: room.v1.RuleAdminService.PublishRuleset:input_type -> room.v1.PublishRulesetRequest
-	77,  // 163: room.v1.RuleAdminService.RollbackRuleset:input_type -> room.v1.RollbackRulesetRequest
-	105, // 164: room.v1.RuleAdminService.GetActiveRuleset:input_type -> room.v1.RuleAdminServiceGetActiveRulesetRequest
-	79,  // 165: room.v1.RuleAdminService.GetMcpPolicy:input_type -> room.v1.GetMcpPolicyRequest
-	81,  // 166: room.v1.RuleAdminService.UpdateMcpPolicy:input_type -> room.v1.UpdateMcpPolicyRequest
-	83,  // 167: room.v1.RuleAdminService.ListAuditEvents:input_type -> room.v1.ListAuditEventsRequest
-	87,  // 168: room.v1.RuleAdminService.IngestReviewFinding:input_type -> room.v1.IngestReviewFindingRequest
-	89,  // 169: room.v1.RuleAdminService.RecordReviewOutcome:input_type -> room.v1.RecordReviewOutcomeRequest
-	91,  // 170: room.v1.RuleAdminService.AdjudicateReviewFinding:input_type -> room.v1.AdjudicateReviewFindingRequest
-	93,  // 171: room.v1.RuleAdminService.ListReviewFindings:input_type -> room.v1.ListReviewFindingsRequest
-	95,  // 172: room.v1.RuleAdminService.InferPolicyCandidates:input_type -> room.v1.InferPolicyCandidatesRequest
-	97,  // 173: room.v1.RuleAdminService.ListPolicyCandidates:input_type -> room.v1.ListPolicyCandidatesRequest
-	99,  // 174: room.v1.RuleAdminService.RunPolicyReplay:input_type -> room.v1.RunPolicyReplayRequest
-	101, // 175: room.v1.RuleAdminService.TransitionPolicyCandidate:input_type -> room.v1.TransitionPolicyCandidateRequest
-	103, // 176: room.v1.RuleAdminService.TunePolicyCandidate:input_type -> room.v1.TunePolicyCandidateRequest
-	107, // 177: room.v1.AgentRulesService.GetActiveRuleset:input_type -> room.v1.AgentRulesServiceGetActiveRulesetRequest
-	109, // 178: room.v1.AgentRulesService.WatchRuleset:input_type -> room.v1.WatchRulesetRequest
-	111, // 179: room.v1.AgentRulesService.EvaluatePlan:input_type -> room.v1.EvaluatePlanRequest
-	113, // 180: room.v1.AgentRulesService.EvaluateDiff:input_type -> room.v1.EvaluateDiffRequest
-	115, // 181: room.v1.AgentRulesService.EvaluateMcpInvocation:input_type -> room.v1.EvaluateMcpInvocationRequest
-	117, // 182: room.v1.AgentRulesService.ReportEvaluation:input_type -> room.v1.ReportEvaluationRequest
-	85,  // 183: room.v1.AgentRulesService.RecordMcpElicitation:input_type -> room.v1.RecordMcpElicitationRequest
-	66,  // 184: room.v1.RuleAdminService.CreateRule:output_type -> room.v1.CreateRuleResponse
-	68,  // 185: room.v1.RuleAdminService.UpdateRule:output_type -> room.v1.UpdateRuleResponse
-	70,  // 186: room.v1.RuleAdminService.DeleteRule:output_type -> room.v1.DeleteRuleResponse
-	72,  // 187: room.v1.RuleAdminService.ListRules:output_type -> room.v1.ListRulesResponse
-	74,  // 188: room.v1.RuleAdminService.PreviewRuleset:output_type -> room.v1.PreviewRulesetResponse
-	76,  // 189: room.v1.RuleAdminService.PublishRuleset:output_type -> room.v1.PublishRulesetResponse
-	78,  // 190: room.v1.RuleAdminService.RollbackRuleset:output_type -> room.v1.RollbackRulesetResponse
-	106, // 191: room.v1.RuleAdminService.GetActiveRuleset:output_type -> room.v1.RuleAdminServiceGetActiveRulesetResponse
-	80,  // 192: room.v1.RuleAdminService.GetMcpPolicy:output_type -> room.v1.GetMcpPolicyResponse
-	82,  // 193: room.v1.RuleAdminService.UpdateMcpPolicy:output_type -> room.v1.UpdateMcpPolicyResponse
-	84,  // 194: room.v1.RuleAdminService.ListAuditEvents:output_type -> room.v1.ListAuditEventsResponse
-	88,  // 195: room.v1.RuleAdminService.IngestReviewFinding:output_type -> room.v1.IngestReviewFindingResponse
-	90,  // 196: room.v1.RuleAdminService.RecordReviewOutcome:output_type -> room.v1.RecordReviewOutcomeResponse
-	92,  // 197: room.v1.RuleAdminService.AdjudicateReviewFinding:output_type -> room.v1.AdjudicateReviewFindingResponse
-	94,  // 198: room.v1.RuleAdminService.ListReviewFindings:output_type -> room.v1.ListReviewFindingsResponse
-	96,  // 199: room.v1.RuleAdminService.InferPolicyCandidates:output_type -> room.v1.InferPolicyCandidatesResponse
-	98,  // 200: room.v1.RuleAdminService.ListPolicyCandidates:output_type -> room.v1.ListPolicyCandidatesResponse
-	100, // 201: room.v1.RuleAdminService.RunPolicyReplay:output_type -> room.v1.RunPolicyReplayResponse
-	102, // 202: room.v1.RuleAdminService.TransitionPolicyCandidate:output_type -> room.v1.TransitionPolicyCandidateResponse
-	104, // 203: room.v1.RuleAdminService.TunePolicyCandidate:output_type -> room.v1.TunePolicyCandidateResponse
-	108, // 204: room.v1.AgentRulesService.GetActiveRuleset:output_type -> room.v1.AgentRulesServiceGetActiveRulesetResponse
-	110, // 205: room.v1.AgentRulesService.WatchRuleset:output_type -> room.v1.WatchRulesetResponse
-	112, // 206: room.v1.AgentRulesService.EvaluatePlan:output_type -> room.v1.EvaluatePlanResponse
-	114, // 207: room.v1.AgentRulesService.EvaluateDiff:output_type -> room.v1.EvaluateDiffResponse
-	116, // 208: room.v1.AgentRulesService.EvaluateMcpInvocation:output_type -> room.v1.EvaluateMcpInvocationResponse
-	118, // 209: room.v1.AgentRulesService.ReportEvaluation:output_type -> room.v1.ReportEvaluationResponse
-	86,  // 210: room.v1.AgentRulesService.RecordMcpElicitation:output_type -> room.v1.RecordMcpElicitationResponse
-	184, // [184:211] is the sub-list for method output_type
-	157, // [157:184] is the sub-list for method input_type
-	157, // [157:157] is the sub-list for extension type_name
-	157, // [157:157] is the sub-list for extension extendee
-	0,   // [0:157] is the sub-list for field type_name
+	120, // 36: room.v1.RulesetVersion.managed_guidance:type_name -> room.v1.ManagedGuidance
+	44,  // 37: room.v1.EvaluationInput.context:type_name -> room.v1.EvaluationContext
+	3,   // 38: room.v1.EvaluationInput.phase:type_name -> room.v1.AnalysisPhase
+	0,   // 39: room.v1.RuleMatch.severity:type_name -> room.v1.Severity
+	24,  // 40: room.v1.RuleMatch.rollout_stage:type_name -> room.v1.RolloutStage
+	1,   // 41: room.v1.EvaluationResult.decision:type_name -> room.v1.Decision
+	0,   // 42: room.v1.EvaluationResult.highest_severity:type_name -> room.v1.Severity
+	46,  // 43: room.v1.EvaluationResult.matches:type_name -> room.v1.RuleMatch
+	4,   // 44: room.v1.EvaluationResult.analysis_status:type_name -> room.v1.AnalysisStatus
+	32,  // 45: room.v1.EvaluationResult.analyzer_receipts:type_name -> room.v1.AnalyzerReceipt
+	35,  // 46: room.v1.EvaluationResult.gaps:type_name -> room.v1.EvaluationGap
+	7,   // 47: room.v1.AuditEvent.kind:type_name -> room.v1.AuditEventKind
+	122, // 48: room.v1.AuditEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	1,   // 49: room.v1.AuditEvent.decision:type_name -> room.v1.Decision
+	0,   // 50: room.v1.AuditEvent.highest_severity:type_name -> room.v1.Severity
+	4,   // 51: room.v1.AuditEvent.analysis_status:type_name -> room.v1.AnalysisStatus
+	39,  // 52: room.v1.AuditEvent.mcp_invocation:type_name -> room.v1.McpInvocation
+	49,  // 53: room.v1.AuditEvent.mcp_elicitation:type_name -> room.v1.McpElicitationReceipt
+	8,   // 54: room.v1.McpElicitationReceipt.mode:type_name -> room.v1.McpElicitationMode
+	9,   // 55: room.v1.McpElicitationReceipt.purpose:type_name -> room.v1.McpElicitationPurpose
+	10,  // 56: room.v1.McpElicitationReceipt.action:type_name -> room.v1.McpElicitationAction
+	11,  // 57: room.v1.McpElicitationReceipt.resolution:type_name -> room.v1.McpResolutionAction
+	122, // 58: room.v1.McpElicitationReceipt.occurred_at:type_name -> google.protobuf.Timestamp
+	24,  // 59: room.v1.McpElicitationReceipt.target_rollout_stage:type_name -> room.v1.RolloutStage
+	122, // 60: room.v1.McpElicitationReceipt.expected_candidate_updated_at:type_name -> google.protobuf.Timestamp
+	21,  // 61: room.v1.ReviewOutcome.kind:type_name -> room.v1.ReviewOutcomeKind
+	122, // 62: room.v1.ReviewOutcome.occurred_at:type_name -> google.protobuf.Timestamp
+	22,  // 63: room.v1.ReviewAdjudication.verdict:type_name -> room.v1.AdjudicationVerdict
+	122, // 64: room.v1.ReviewAdjudication.occurred_at:type_name -> google.protobuf.Timestamp
+	50,  // 65: room.v1.ReviewFinding.source:type_name -> room.v1.ReviewSource
+	15,  // 66: room.v1.ReviewFinding.claim_kind:type_name -> room.v1.ReviewClaimKind
+	0,   // 67: room.v1.ReviewFinding.severity:type_name -> room.v1.Severity
+	51,  // 68: room.v1.ReviewFinding.outcomes:type_name -> room.v1.ReviewOutcome
+	52,  // 69: room.v1.ReviewFinding.adjudications:type_name -> room.v1.ReviewAdjudication
+	122, // 70: room.v1.ReviewFinding.created_at:type_name -> google.protobuf.Timestamp
+	122, // 71: room.v1.ReviewFinding.updated_at:type_name -> google.protobuf.Timestamp
+	50,  // 72: room.v1.ReviewHypothesis.source:type_name -> room.v1.ReviewSource
+	15,  // 73: room.v1.ReviewHypothesis.claim_kind:type_name -> room.v1.ReviewClaimKind
+	28,  // 74: room.v1.ReviewHypothesis.affected_locations:type_name -> room.v1.SourceLocation
+	30,  // 75: room.v1.ReviewHypothesis.producer:type_name -> room.v1.AnalyzerIdentity
+	0,   // 76: room.v1.ReviewHypothesis.severity:type_name -> room.v1.Severity
+	122, // 77: room.v1.ReviewHypothesis.created_at:type_name -> google.protobuf.Timestamp
+	16,  // 78: room.v1.ReviewEvidenceRef.kind:type_name -> room.v1.ReviewEvidenceKind
+	28,  // 79: room.v1.ReviewEvidenceRef.location:type_name -> room.v1.SourceLocation
+	30,  // 80: room.v1.ReviewVerifierIdentity.analyzer:type_name -> room.v1.AnalyzerIdentity
+	17,  // 81: room.v1.ReviewVerifierIdentity.kind:type_name -> room.v1.ReviewVerifierKind
+	15,  // 82: room.v1.ReviewVerifierIdentity.covered_claims:type_name -> room.v1.ReviewClaimKind
+	56,  // 83: room.v1.ReviewVerificationReceipt.verifier:type_name -> room.v1.ReviewVerifierIdentity
+	18,  // 84: room.v1.ReviewVerificationReceipt.status:type_name -> room.v1.ReviewVerificationStatus
+	19,  // 85: room.v1.ReviewVerificationReceipt.reason:type_name -> room.v1.ReviewVerificationReason
+	55,  // 86: room.v1.ReviewVerificationReceipt.evidence:type_name -> room.v1.ReviewEvidenceRef
+	122, // 87: room.v1.ReviewVerificationReceipt.completed_at:type_name -> google.protobuf.Timestamp
+	54,  // 88: room.v1.VerifiedReviewFinding.hypothesis:type_name -> room.v1.ReviewHypothesis
+	57,  // 89: room.v1.VerifiedReviewFinding.receipt:type_name -> room.v1.ReviewVerificationReceipt
+	20,  // 90: room.v1.ReviewCompilationResult.status:type_name -> room.v1.ReviewCompilationStatus
+	19,  // 91: room.v1.ReviewCompilationResult.reason:type_name -> room.v1.ReviewVerificationReason
+	58,  // 92: room.v1.ReviewCompilationResult.finding:type_name -> room.v1.VerifiedReviewFinding
+	15,  // 93: room.v1.PolicyCandidate.claim_kind:type_name -> room.v1.ReviewClaimKind
+	23,  // 94: room.v1.PolicyCandidate.artifact_kind:type_name -> room.v1.PolicyArtifactKind
+	41,  // 95: room.v1.PolicyCandidate.proposed_rule:type_name -> room.v1.Rule
+	60,  // 96: room.v1.PolicyCandidate.metrics:type_name -> room.v1.PolicyMetrics
+	24,  // 97: room.v1.PolicyCandidate.rollout_stage:type_name -> room.v1.RolloutStage
+	122, // 98: room.v1.PolicyCandidate.created_at:type_name -> google.protobuf.Timestamp
+	122, // 99: room.v1.PolicyCandidate.updated_at:type_name -> google.protobuf.Timestamp
+	62,  // 100: room.v1.PolicyReplayRun.cases:type_name -> room.v1.ReplayCaseResult
+	60,  // 101: room.v1.PolicyReplayRun.metrics:type_name -> room.v1.PolicyMetrics
+	122, // 102: room.v1.PolicyReplayRun.started_at:type_name -> google.protobuf.Timestamp
+	122, // 103: room.v1.PolicyReplayRun.completed_at:type_name -> google.protobuf.Timestamp
+	25,  // 104: room.v1.TuningDecision.action:type_name -> room.v1.TuningActionKind
+	122, // 105: room.v1.TuningDecision.occurred_at:type_name -> google.protobuf.Timestamp
+	41,  // 106: room.v1.CreateRuleRequest.rule:type_name -> room.v1.Rule
+	41,  // 107: room.v1.CreateRuleResponse.rule:type_name -> room.v1.Rule
+	41,  // 108: room.v1.UpdateRuleRequest.rule:type_name -> room.v1.Rule
+	41,  // 109: room.v1.UpdateRuleResponse.rule:type_name -> room.v1.Rule
+	44,  // 110: room.v1.ListRulesRequest.context:type_name -> room.v1.EvaluationContext
+	41,  // 111: room.v1.ListRulesResponse.rules:type_name -> room.v1.Rule
+	41,  // 112: room.v1.PreviewRulesetRequest.rules:type_name -> room.v1.Rule
+	45,  // 113: room.v1.PreviewRulesetRequest.input:type_name -> room.v1.EvaluationInput
+	47,  // 114: room.v1.PreviewRulesetResponse.result:type_name -> room.v1.EvaluationResult
+	42,  // 115: room.v1.PublishRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
+	42,  // 116: room.v1.RollbackRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
+	37,  // 117: room.v1.GetMcpPolicyResponse.policy:type_name -> room.v1.McpCompliancePolicy
+	37,  // 118: room.v1.UpdateMcpPolicyRequest.policy:type_name -> room.v1.McpCompliancePolicy
+	37,  // 119: room.v1.UpdateMcpPolicyResponse.policy:type_name -> room.v1.McpCompliancePolicy
+	7,   // 120: room.v1.ListAuditEventsRequest.kind:type_name -> room.v1.AuditEventKind
+	48,  // 121: room.v1.ListAuditEventsResponse.events:type_name -> room.v1.AuditEvent
+	49,  // 122: room.v1.RecordMcpElicitationRequest.receipt:type_name -> room.v1.McpElicitationReceipt
+	53,  // 123: room.v1.IngestReviewFindingRequest.finding:type_name -> room.v1.ReviewFinding
+	53,  // 124: room.v1.IngestReviewFindingResponse.finding:type_name -> room.v1.ReviewFinding
+	51,  // 125: room.v1.RecordReviewOutcomeRequest.outcome:type_name -> room.v1.ReviewOutcome
+	53,  // 126: room.v1.RecordReviewOutcomeResponse.finding:type_name -> room.v1.ReviewFinding
+	52,  // 127: room.v1.AdjudicateReviewFindingRequest.adjudication:type_name -> room.v1.ReviewAdjudication
+	53,  // 128: room.v1.AdjudicateReviewFindingResponse.finding:type_name -> room.v1.ReviewFinding
+	15,  // 129: room.v1.ListReviewFindingsRequest.claim_kind:type_name -> room.v1.ReviewClaimKind
+	53,  // 130: room.v1.ListReviewFindingsResponse.findings:type_name -> room.v1.ReviewFinding
+	61,  // 131: room.v1.InferPolicyCandidatesResponse.candidates:type_name -> room.v1.PolicyCandidate
+	24,  // 132: room.v1.ListPolicyCandidatesRequest.rollout_stage:type_name -> room.v1.RolloutStage
+	61,  // 133: room.v1.ListPolicyCandidatesResponse.candidates:type_name -> room.v1.PolicyCandidate
+	63,  // 134: room.v1.RunPolicyReplayResponse.replay:type_name -> room.v1.PolicyReplayRun
+	24,  // 135: room.v1.TransitionPolicyCandidateRequest.target_stage:type_name -> room.v1.RolloutStage
+	122, // 136: room.v1.TransitionPolicyCandidateRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
+	61,  // 137: room.v1.TransitionPolicyCandidateResponse.candidate:type_name -> room.v1.PolicyCandidate
+	122, // 138: room.v1.TunePolicyCandidateRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
+	61,  // 139: room.v1.TunePolicyCandidateResponse.candidate:type_name -> room.v1.PolicyCandidate
+	64,  // 140: room.v1.TunePolicyCandidateResponse.decision:type_name -> room.v1.TuningDecision
+	44,  // 141: room.v1.RuleAdminServiceGetActiveRulesetRequest.context:type_name -> room.v1.EvaluationContext
+	42,  // 142: room.v1.RuleAdminServiceGetActiveRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
+	44,  // 143: room.v1.AgentRulesServiceGetActiveRulesetRequest.context:type_name -> room.v1.EvaluationContext
+	42,  // 144: room.v1.AgentRulesServiceGetActiveRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
+	44,  // 145: room.v1.WatchRulesetRequest.context:type_name -> room.v1.EvaluationContext
+	42,  // 146: room.v1.WatchRulesetResponse.ruleset:type_name -> room.v1.RulesetVersion
+	45,  // 147: room.v1.EvaluatePlanRequest.input:type_name -> room.v1.EvaluationInput
+	47,  // 148: room.v1.EvaluatePlanResponse.result:type_name -> room.v1.EvaluationResult
+	45,  // 149: room.v1.EvaluateDiffRequest.input:type_name -> room.v1.EvaluationInput
+	47,  // 150: room.v1.EvaluateDiffResponse.result:type_name -> room.v1.EvaluationResult
+	44,  // 151: room.v1.EvaluateMcpInvocationRequest.context:type_name -> room.v1.EvaluationContext
+	39,  // 152: room.v1.EvaluateMcpInvocationRequest.invocation:type_name -> room.v1.McpInvocation
+	40,  // 153: room.v1.EvaluateMcpInvocationResponse.decision:type_name -> room.v1.McpInvocationDecision
+	47,  // 154: room.v1.ReportEvaluationRequest.result:type_name -> room.v1.EvaluationResult
+	41,  // 155: room.v1.StoreSnapshot.draft_rules:type_name -> room.v1.Rule
+	42,  // 156: room.v1.StoreSnapshot.versions:type_name -> room.v1.RulesetVersion
+	37,  // 157: room.v1.StoreSnapshot.draft_mcp_policy:type_name -> room.v1.McpCompliancePolicy
+	121, // 158: room.v1.ManagedGuidance.rules:type_name -> room.v1.ManagedRule
+	65,  // 159: room.v1.RuleAdminService.CreateRule:input_type -> room.v1.CreateRuleRequest
+	67,  // 160: room.v1.RuleAdminService.UpdateRule:input_type -> room.v1.UpdateRuleRequest
+	69,  // 161: room.v1.RuleAdminService.DeleteRule:input_type -> room.v1.DeleteRuleRequest
+	71,  // 162: room.v1.RuleAdminService.ListRules:input_type -> room.v1.ListRulesRequest
+	73,  // 163: room.v1.RuleAdminService.PreviewRuleset:input_type -> room.v1.PreviewRulesetRequest
+	75,  // 164: room.v1.RuleAdminService.PublishRuleset:input_type -> room.v1.PublishRulesetRequest
+	77,  // 165: room.v1.RuleAdminService.RollbackRuleset:input_type -> room.v1.RollbackRulesetRequest
+	105, // 166: room.v1.RuleAdminService.GetActiveRuleset:input_type -> room.v1.RuleAdminServiceGetActiveRulesetRequest
+	79,  // 167: room.v1.RuleAdminService.GetMcpPolicy:input_type -> room.v1.GetMcpPolicyRequest
+	81,  // 168: room.v1.RuleAdminService.UpdateMcpPolicy:input_type -> room.v1.UpdateMcpPolicyRequest
+	83,  // 169: room.v1.RuleAdminService.ListAuditEvents:input_type -> room.v1.ListAuditEventsRequest
+	87,  // 170: room.v1.RuleAdminService.IngestReviewFinding:input_type -> room.v1.IngestReviewFindingRequest
+	89,  // 171: room.v1.RuleAdminService.RecordReviewOutcome:input_type -> room.v1.RecordReviewOutcomeRequest
+	91,  // 172: room.v1.RuleAdminService.AdjudicateReviewFinding:input_type -> room.v1.AdjudicateReviewFindingRequest
+	93,  // 173: room.v1.RuleAdminService.ListReviewFindings:input_type -> room.v1.ListReviewFindingsRequest
+	95,  // 174: room.v1.RuleAdminService.InferPolicyCandidates:input_type -> room.v1.InferPolicyCandidatesRequest
+	97,  // 175: room.v1.RuleAdminService.ListPolicyCandidates:input_type -> room.v1.ListPolicyCandidatesRequest
+	99,  // 176: room.v1.RuleAdminService.RunPolicyReplay:input_type -> room.v1.RunPolicyReplayRequest
+	101, // 177: room.v1.RuleAdminService.TransitionPolicyCandidate:input_type -> room.v1.TransitionPolicyCandidateRequest
+	103, // 178: room.v1.RuleAdminService.TunePolicyCandidate:input_type -> room.v1.TunePolicyCandidateRequest
+	107, // 179: room.v1.AgentRulesService.GetActiveRuleset:input_type -> room.v1.AgentRulesServiceGetActiveRulesetRequest
+	109, // 180: room.v1.AgentRulesService.WatchRuleset:input_type -> room.v1.WatchRulesetRequest
+	111, // 181: room.v1.AgentRulesService.EvaluatePlan:input_type -> room.v1.EvaluatePlanRequest
+	113, // 182: room.v1.AgentRulesService.EvaluateDiff:input_type -> room.v1.EvaluateDiffRequest
+	115, // 183: room.v1.AgentRulesService.EvaluateMcpInvocation:input_type -> room.v1.EvaluateMcpInvocationRequest
+	117, // 184: room.v1.AgentRulesService.ReportEvaluation:input_type -> room.v1.ReportEvaluationRequest
+	85,  // 185: room.v1.AgentRulesService.RecordMcpElicitation:input_type -> room.v1.RecordMcpElicitationRequest
+	66,  // 186: room.v1.RuleAdminService.CreateRule:output_type -> room.v1.CreateRuleResponse
+	68,  // 187: room.v1.RuleAdminService.UpdateRule:output_type -> room.v1.UpdateRuleResponse
+	70,  // 188: room.v1.RuleAdminService.DeleteRule:output_type -> room.v1.DeleteRuleResponse
+	72,  // 189: room.v1.RuleAdminService.ListRules:output_type -> room.v1.ListRulesResponse
+	74,  // 190: room.v1.RuleAdminService.PreviewRuleset:output_type -> room.v1.PreviewRulesetResponse
+	76,  // 191: room.v1.RuleAdminService.PublishRuleset:output_type -> room.v1.PublishRulesetResponse
+	78,  // 192: room.v1.RuleAdminService.RollbackRuleset:output_type -> room.v1.RollbackRulesetResponse
+	106, // 193: room.v1.RuleAdminService.GetActiveRuleset:output_type -> room.v1.RuleAdminServiceGetActiveRulesetResponse
+	80,  // 194: room.v1.RuleAdminService.GetMcpPolicy:output_type -> room.v1.GetMcpPolicyResponse
+	82,  // 195: room.v1.RuleAdminService.UpdateMcpPolicy:output_type -> room.v1.UpdateMcpPolicyResponse
+	84,  // 196: room.v1.RuleAdminService.ListAuditEvents:output_type -> room.v1.ListAuditEventsResponse
+	88,  // 197: room.v1.RuleAdminService.IngestReviewFinding:output_type -> room.v1.IngestReviewFindingResponse
+	90,  // 198: room.v1.RuleAdminService.RecordReviewOutcome:output_type -> room.v1.RecordReviewOutcomeResponse
+	92,  // 199: room.v1.RuleAdminService.AdjudicateReviewFinding:output_type -> room.v1.AdjudicateReviewFindingResponse
+	94,  // 200: room.v1.RuleAdminService.ListReviewFindings:output_type -> room.v1.ListReviewFindingsResponse
+	96,  // 201: room.v1.RuleAdminService.InferPolicyCandidates:output_type -> room.v1.InferPolicyCandidatesResponse
+	98,  // 202: room.v1.RuleAdminService.ListPolicyCandidates:output_type -> room.v1.ListPolicyCandidatesResponse
+	100, // 203: room.v1.RuleAdminService.RunPolicyReplay:output_type -> room.v1.RunPolicyReplayResponse
+	102, // 204: room.v1.RuleAdminService.TransitionPolicyCandidate:output_type -> room.v1.TransitionPolicyCandidateResponse
+	104, // 205: room.v1.RuleAdminService.TunePolicyCandidate:output_type -> room.v1.TunePolicyCandidateResponse
+	108, // 206: room.v1.AgentRulesService.GetActiveRuleset:output_type -> room.v1.AgentRulesServiceGetActiveRulesetResponse
+	110, // 207: room.v1.AgentRulesService.WatchRuleset:output_type -> room.v1.WatchRulesetResponse
+	112, // 208: room.v1.AgentRulesService.EvaluatePlan:output_type -> room.v1.EvaluatePlanResponse
+	114, // 209: room.v1.AgentRulesService.EvaluateDiff:output_type -> room.v1.EvaluateDiffResponse
+	116, // 210: room.v1.AgentRulesService.EvaluateMcpInvocation:output_type -> room.v1.EvaluateMcpInvocationResponse
+	118, // 211: room.v1.AgentRulesService.ReportEvaluation:output_type -> room.v1.ReportEvaluationResponse
+	86,  // 212: room.v1.AgentRulesService.RecordMcpElicitation:output_type -> room.v1.RecordMcpElicitationResponse
+	186, // [186:213] is the sub-list for method output_type
+	159, // [159:186] is the sub-list for method input_type
+	159, // [159:159] is the sub-list for extension type_name
+	159, // [159:159] is the sub-list for extension extendee
+	0,   // [0:159] is the sub-list for field type_name
 }
 
 func init() { file_room_v1_rules_proto_init() }
@@ -9055,7 +9215,7 @@ func file_room_v1_rules_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_room_v1_rules_proto_rawDesc), len(file_room_v1_rules_proto_rawDesc)),
 			NumEnums:      26,
-			NumMessages:   94,
+			NumMessages:   96,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

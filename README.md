@@ -175,3 +175,54 @@ go test ./...
 go test -race ./...
 go vet ./...
 ```
+
+## Deixic workspace
+
+The self-hosted daemon and HTTP MCP sidecar can use Deixic Identity in place
+of local bearer issuance. For each request Room checks Identity introspection,
+then calls the Deixic Go SDK's GetClientSetup with the same bearer and exact
+organization and workspace. The CLI and MCP rules read includes managed
+guidance separately from Room's executable rules. Guidance changes the scoped
+view hash and never becomes an analyzer finding.
+
+On the server, create a private file under `.room` (mode 0600). Replace the
+example IDs with Identity subjects and the workspace they belong to.
+
+```json
+{
+  "organization_id": "example-org",
+  "workspace_id": "example-workspace",
+  "grants": [
+    {"subject":"example-operator","role":"admin","human_operator":true},
+    {"subject":"example-reviewer","role":"reviewer"},
+    {"subject":"example-developer","role":"agent","repository":"example/project","agent_id":"codex"}
+  ]
+}
+```
+
+```bash
+export ROOM_AUTH_MODE=deixic
+export ROOM_CREDENTIAL_FILE=.room/bindings.json
+go run ./cmd/roomd
+# In a second shell with the same server configuration
+go run ./cmd/room-mcp
+```
+
+Use a current Deixic access token in the dashboard or point
+`ROOM_TOKEN_FILE` at a private file containing it for `roomctl rules`, hooks
+and MCP. Clients must trust the Room host with that bearer. Use HTTPS for
+remote connections. Replace expired tokens and restart long-running stdio
+clients that read the file on startup.
+
+Each subject has one Room role. All need console:read. Admin and reviewer
+require a direct human session and console:write. Admin also needs a live
+workspace admin or owner role. Agent tokens can only use an agent grant.
+Delegation and service tokens are refused. Role edits take effect on the next
+request or watch poll. Keep grants outside Git. An unreadable file, denied
+workspace, unavailable platform or expired session fails closed.
+
+Each server binds one workspace. Room appends a digest of the organization
+and workspace to ROOM_DATA_FILE for a separate SQLite store. Switching
+workspaces requires restarting the daemon and sidecar. Local rules and audit
+history stay in their original store. Deixic owns membership and managed
+guidance. Self-hosted Room owns its local policy, analyzer and audit data.

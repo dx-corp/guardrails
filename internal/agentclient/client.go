@@ -59,6 +59,9 @@ func NewAuthenticatedWithTimeout(serverURL, cachePath, token string, timeout tim
 	credentialID, authenticated := auth.TokenCredentialID(token)
 	if authenticated {
 		cachePath = scopedCachePath(cachePath, token)
+	} else if strings.TrimSpace(token) != "" {
+		// External grants and workspace membership can change at any time.
+		cachePath = ""
 	}
 	httpClient := auth.NewHTTPClientWithTimeout(token, timeout)
 	return &Client{
@@ -94,10 +97,16 @@ func (c *Client) ActiveRulesetWithProvenance(ctx context.Context, contextInfo *r
 			return nil, RulesetProvenance{}, scopeErr
 		}
 		provenance := RulesetProvenance{Source: RulesetSourceServer}
-		if saveErr := SaveRuleset(c.cache, ruleset); saveErr != nil {
+		if c.cache != "" && SaveRuleset(c.cache, ruleset) != nil {
 			provenance.Warning = "live ruleset returned but advisory cache update failed"
 		}
 		return ruleset, provenance, nil
+	}
+	if c.cache == "" {
+		if err == nil {
+			err = errors.New("missing live ruleset")
+		}
+		return nil, RulesetProvenance{}, err
 	}
 	cached, cacheErr := LoadRuleset(c.cache)
 	if cacheErr == nil && cached != nil {
