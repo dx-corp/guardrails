@@ -25,7 +25,13 @@ func main() {
 	if cfg.AuthDisabled {
 		handler = roommcp.NewHandlerWithControlPlaneURLAndTimeout(cfg.ServerURL, cfg.ControlPlaneURL, cfg.ClientTimeout)
 	} else {
-		authenticator, loadErr := auth.NewFileAuthenticator(cfg.CredentialFile)
+		var authenticator auth.Authenticator
+		var loadErr error
+		if cfg.Deixic {
+			authenticator, loadErr = auth.NewDeixic(cfg.CredentialFile)
+		} else {
+			authenticator, loadErr = auth.NewFileAuthenticator(cfg.CredentialFile)
+		}
 		if loadErr != nil {
 			log.Fatalf("load credential authenticator: %v", loadErr)
 		}

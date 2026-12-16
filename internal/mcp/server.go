@@ -53,11 +53,11 @@ func NewAuthenticatedHandlerWithTimeout(serverURL string, authenticator roomauth
 }
 
 func NewAuthenticatedHandlerWithControlPlaneURLAndTimeout(serverURL, controlPlaneURL string, authenticator roomauth.Authenticator, timeout time.Duration) http.Handler {
-	verifier := func(_ context.Context, token string, _ *http.Request) (*mcpauth.TokenInfo, error) {
-		if authenticator == nil {
+	verifier := func(ctx context.Context, token string, r *http.Request) (*mcpauth.TokenInfo, error) {
+		if authenticator == nil || len(r.Header.Values("Authorization")) != 1 {
 			return nil, mcpauth.ErrInvalidToken
 		}
-		principal, err := authenticator.Authenticate(token)
+		principal, err := roomauth.AuthenticateContext(ctx, authenticator, token)
 		if err != nil || principal.ID == "" {
 			return nil, mcpauth.ErrInvalidToken
 		}
@@ -142,7 +142,15 @@ type policyControlInput struct {
 	ExpectedUpdatedAt  string `json:"expected_updated_at" jsonschema:"required,RFC3339 candidate updated_at used for optimistic concurrency"`
 }
 
+type guidanceRule struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Body  string `json:"body_markdown"`
+	Scope string `json:"scope"`
+}
 type toolOutput struct {
+	ManagedRules      []guidanceRule            `json:"managed_rules,omitempty"`
+	ManagedVersion    uint64                    `json:"managed_version,omitempty"`
 	Decision          string                    `json:"decision,omitempty"`
 	Blocking          bool                      `json:"blocking"`
 	HighestSeverity   string                    `json:"highest_severity,omitempty"`
@@ -562,7 +570,16 @@ func rulesetOutput(ruleset *roomv1.RulesetVersion, provenance agentclient.Rulese
 	if !provenance.CachedAt.IsZero() {
 		summary += " Cached at " + provenance.CachedAt.UTC().Format(time.RFC3339Nano) + "."
 	}
+	guidance := ruleset.GetManagedGuidance()
+	var managed []guidanceRule
+	for _, rule := range guidance.GetRules() {
+		managed = append(managed, guidanceRule{rule.GetId(), rule.GetTitle(), rule.GetBodyMarkdown(), rule.GetScope()})
+	}
+	if len(managed) > 0 {
+		summary += fmt.Sprintf(" Deixic supplies %d guidance rule(s).", len(managed))
+	}
 	return toolOutput{
+		ManagedVersion: guidance.GetVersion(), ManagedRules: managed,
 		Blocking:          false,
 		Summary:           summary,
 		RulesetID:         ruleset.GetId(),

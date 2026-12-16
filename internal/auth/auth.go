@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	roomv1 "github.com/haasonsaas/room/gen/go/room/v1"
 )
 
 // ErrUnauthenticated intentionally provides no detail about credential failures.
@@ -53,6 +55,7 @@ type Principal struct {
 	Role          Role
 	Scope         Scope
 	HumanOperator bool
+	Guidance      *roomv1.ManagedGuidance
 	// LocalAuth is trusted server metadata set only by the loopback-only,
 	// authentication-disabled middleware. It is never populated from a token.
 	LocalAuth bool
@@ -78,11 +81,37 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 
 // ExtractBearer returns a bearer token without logging or reflecting it.
 func ExtractBearer(r *http.Request) (string, error) {
+	if len(r.Header.Values("Authorization")) != 1 {
+		return "", ErrUnauthenticated
+	}
 	parts := strings.Fields(r.Header.Get("Authorization"))
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || parts[1] == "" {
 		return "", ErrUnauthenticated
 	}
 	return parts[1], nil
+}
+
+// AuthenticateContext propagates cancellation to remote authorities.
+func AuthenticateContext(ctx context.Context, a Authenticator, token string) (Principal, error) {
+	if d, ok := a.(*Deixic); ok {
+		return d.authenticate(ctx, token)
+	}
+	return a.Authenticate(token)
+}
+
+type refreshKey struct{}
+
+// Refresh rechecks the original bearer before a stream exposes more data.
+func Refresh(ctx context.Context, original Principal) (Principal, error) {
+	check, ok := ctx.Value(refreshKey{}).(func() (Principal, error))
+	if !ok {
+		return original, nil
+	}
+	p, err := check()
+	if err != nil || p.ID != original.ID || p.Role != original.Role || p.Scope != original.Scope {
+		return Principal{}, ErrUnauthenticated
+	}
+	return p, nil
 }
 
 // Middleware authenticates requests and adds their principal to the context.
@@ -93,12 +122,17 @@ func Middleware(authenticator Authenticator, next http.Handler) http.Handler {
 			writeUnauthorized(w)
 			return
 		}
-		principal, err := authenticator.Authenticate(token)
+		ctx := request.Context()
+		principal, err := AuthenticateContext(ctx, authenticator, token)
 		if err != nil {
 			writeUnauthorized(w)
 			return
 		}
-		next.ServeHTTP(w, request.WithContext(WithPrincipal(request.Context(), principal)))
+		if d, ok := authenticator.(*Deixic); ok {
+			original := ctx
+			ctx = context.WithValue(ctx, refreshKey{}, func() (Principal, error) { return d.authenticate(original, token) })
+		}
+		next.ServeHTTP(w, request.WithContext(WithPrincipal(ctx, principal)))
 	})
 }
 

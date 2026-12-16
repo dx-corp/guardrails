@@ -9,3 +9,5 @@ room-credentials.json
 dist/
 coverage.out
 .DS_Store
+
+*.deixic-*.db*

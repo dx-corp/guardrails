@@ -438,6 +438,8 @@ message RulesetVersion {
   McpCompliancePolicy mcp_policy = 9;
   AuthorizationScope authorized_scope = 10;
   string source_hash = 11;
+  // Live workspace guidance, separate from executable analyzer rules.
+  ManagedGuidance managed_guidance = 12;
 }
 
 message AuthorizationScope {
@@ -922,4 +924,18 @@ message StoreSnapshot {
   int32 active_version = 3;
   int32 next_version = 4;
   McpCompliancePolicy draft_mcp_policy = 5;
+}
+
+message ManagedGuidance {
+  string organization_id = 1;
+  string workspace_id = 2;
+  uint64 version = 3;
+  repeated ManagedRule rules = 4;
+}
+
+message ManagedRule {
+  string id = 1;
+  string title = 2;
+  string body_markdown = 3;
+  string scope = 4;
 }

@@ -1,4 +1,4 @@
-//go:build semgrep_integration
+//go:build linux && semgrep_integration
 
 package main
 

@@ -38,6 +38,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	cfg := config.Load()
 	if args[0] == "token" {
+		if cfg.Deixic {
+			return errors.New("Deixic issues access tokens through Identity")
+		}
 		return issueToken(cfg, args[1:])
 	}
 	if args[0] != "watch-rules" {
@@ -175,8 +178,10 @@ func watchRulesOnce(ctx context.Context, service roomv1connect.AgentRulesService
 		if err := client.ValidateRuleset(ruleset); err != nil {
 			return err
 		}
-		if err := agentclient.SaveRuleset(client.CachePath(), ruleset); err != nil {
-			return err
+		if client.CachePath() != "" {
+			if err := agentclient.SaveRuleset(client.CachePath(), ruleset); err != nil {
+				return err
+			}
 		}
 		if err := printProto(&roomv1.AgentRulesServiceGetActiveRulesetResponse{Ruleset: ruleset}); err != nil {
 			return err
