@@ -14,4 +14,3 @@ echo "  $ROOT/.claude/settings.json"
 echo
 echo "Install roomctl if needed:"
 echo "  go install github.com/haasonsaas/room/cmd/roomctl@latest"
-

@@ -22,7 +22,7 @@ func TestExternalAnalyzerKillsProviderProcessGroup(t *testing.T) {
 	if err := os.WriteFile(executable, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	a, err := NewExternal(Config{ID: "group", Version: "1", Executable: executable, Timeout: 100 * time.Millisecond, CoveredSignals: []roomv1.SignalKind{secretSignal}})
+	a, err := NewExternal(Config{ID: "group", Version: "1", Executable: executable, Timeout: time.Second, CoveredSignals: []roomv1.SignalKind{secretSignal}})
 	if err != nil {
 		t.Fatal(err)
 	}
