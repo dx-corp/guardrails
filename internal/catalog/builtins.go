@@ -1,4 +1,4 @@
-// Package catalog defines the rules shared by standalone and hosted Code Guardrails.
+// Package catalog defines the rules shared by standalone and hosted Deixic Guardrails.
 package catalog
 
 import (

@@ -20,7 +20,7 @@ import (
 
 const platformOrigin = "https://app.deixic.com"
 
-// A self-hosted Code Guardrails database belongs to one workspace. Local grants can
+// A self-hosted Deixic Guardrails database belongs to one workspace. Local grants can
 // narrow a live Identity decision, never authorize a bearer on their own.
 type bindings struct {
 	Organization string `json:"organization_id"`

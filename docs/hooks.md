@@ -1,6 +1,7 @@
 # Agent hooks
 
-Code guardrails have one authenticated runner:
+Use `deixic guardrails hook` with the Deixic CLI. The bundled hook templates
+invoke the same checker directly so they also work with the standalone install.
 
 ```bash
 code-guardrails hook prompt
@@ -8,6 +9,10 @@ code-guardrails hook pre-tool
 code-guardrails hook pre-mcp
 code-guardrails hook post-tool
 ```
+
+Hosted hooks use your Deixic Code session and a repository grant by default.
+
+## Self-hosted hooks
 
 Set `CODE_GUARDRAILS_TOKEN_FILE` to a private agent-token file. The credential fixes the
 workspace, repository, and agent identity; hook payloads cannot change them.
@@ -37,12 +42,12 @@ unclassified pre-tool event from being mislabeled as verified MCP traffic.
 
 A `pre-mcp` payload must include a `room_mcp_invocation` object with the typed
 fields `provider_tool_id`, `server_id`, `tool_name`, `transport`, and `endpoint`.
-Code guardrails ignore caller-supplied provider and assurance values: those come from the
+Deixic Guardrails ignores caller-supplied provider and assurance values: those come from the
 credential's `--hook-provider` or `--mcp-proxy` capability. Provider/tool
 bindings must already exist in the MCP policy. Provider display text and
 ordinary `tool_name` fields are not parsed to infer MCP identity.
 
 For the strongest guarantee, route MCP through a proxy that calls
-`EvaluateMcpInvocation` with transport-verified identity. Code guardrails provide the
+`EvaluateMcpInvocation` with transport-verified identity. Deixic Guardrails provides the
 typed enforcement endpoint and `--mcp-proxy` credential capability; the proxy
 itself remains an integration owned by the MCP deployment.

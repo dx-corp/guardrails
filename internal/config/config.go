@@ -207,7 +207,7 @@ func (c Config) ValidateClient() error {
 		return errors.New("CODE_GUARDRAILS_SERVER_URL must be an absolute URL")
 	}
 	if !c.AuthDisabled && parsed.Scheme != "https" && !isLoopbackHost(parsed.Hostname()) {
-		return errors.New("authenticated remote code guardrails URLs must use HTTPS")
+		return errors.New("authenticated remote guardrails URLs must use HTTPS")
 	}
 	return nil
 }

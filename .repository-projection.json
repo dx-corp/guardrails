@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "projection": "guardrails",
+  "projectionSchemaVersion": 1,
+  "sourceRepository": "dx-corp/mono",
+  "sourceSha": "5d241237760c7562175d7863b711d1e31cd23a9a",
+  "destinationRepository": "dx-corp/guardrails",
+  "priorProjectedBase": "a1d9668c6527cf64bda8e41c6d0a21151563e641",
+  "definitionDigest": "00cce68b4fa1c3ad39a61febecc9c46d4b1d39cad0fbe9bfbf45badc7a047145",
+  "toolDigest": "8ad4238721692b6dd159ce3b6bd59e8a72129dd4",
+  "contentDigest": "a91c33b536111cd4de397bb9b0cb513691805ab79a08d670956c5bd51a25689a",
+  "publicationEligible": true
+}

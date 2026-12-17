@@ -1,4 +1,4 @@
-// Package auth authenticates Code Guardrails callers using scoped, opaque bearer tokens.
+// Package auth authenticates Deixic Guardrails callers using scoped, opaque bearer tokens.
 package auth
 
 import (

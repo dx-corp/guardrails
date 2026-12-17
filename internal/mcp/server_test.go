@@ -249,8 +249,8 @@ func TestAnalyzePlanFlagsUnsafePlanThroughMCP(t *testing.T) {
 		t.Fatalf("tool returned protocol error content: %#v", result.Content)
 	}
 	text := firstText(result)
-	if !strings.Contains(text, "Code guardrails decision: deny") {
-		t.Fatalf("tool text = %q, want Code guardrails decision: deny", text)
+	if !strings.Contains(text, "Deixic Guardrails decision: deny") {
+		t.Fatalf("tool text = %q, want Deixic Guardrails decision: deny", text)
 	}
 	if !strings.Contains(text, "tenant-org-scope-required") {
 		t.Fatalf("tool text = %q, want tenant-org-scope-required", text)

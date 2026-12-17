@@ -1,6 +1,6 @@
 # Cursor Hook Integration
 
-Code guardrails use the same command runner for Cursor:
+Deixic Guardrails uses the same command runner for Cursor:
 
 ```bash
 code-guardrails hook prompt

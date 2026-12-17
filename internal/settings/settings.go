@@ -1,4 +1,4 @@
-// Package settings reads Code Guardrails settings from the environment.
+// Package settings reads Deixic Guardrails settings from the environment.
 package settings
 
 import "os"

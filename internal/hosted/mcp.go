@@ -20,7 +20,7 @@ func Serve(ctx context.Context) error {
 		r, err := c.Rules(ctx)
 		return nil, r, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "guardrails_check_diff", Description: "Send a unified diff to Deixic Code Guardrails for a policy decision."}, func(ctx context.Context, _ *mcp.CallToolRequest, args diffArgs) (*mcp.CallToolResult, Result, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "guardrails_check_diff", Description: "Send a unified diff to Deixic Guardrails for a policy decision."}, func(ctx context.Context, _ *mcp.CallToolRequest, args diffArgs) (*mcp.CallToolResult, Result, error) {
 		c, err := Open(ctx)
 		if err != nil {
 			return nil, Result{}, err
