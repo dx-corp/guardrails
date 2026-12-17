@@ -28,6 +28,8 @@ func TestHostedCheck(t *testing.T) {
 		{"block", "other.txt", "unsafe { ffi() }", unsafe, "allow", false},
 		{"block", "clean.txt", "ok", secret, "allow", false},
 		{"block", "truncated.txt", "ok\n+extra", secret, "indeterminate", false},
+		{"block", "overlap.txt", literal + "\n@@ -1 +1 @@\n-old\n+ok", secret, "indeterminate", false},
+		{"block", "later.txt", "ok\n@@ -3 +2,0 @@\n-old\n@@ -9 +8 @@\n-old\n+" + literal, secret, "block", true},
 	} {
 		t.Run(tc.mode+"-"+tc.path, func(t *testing.T) {
 			path := tc.path
