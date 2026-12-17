@@ -128,9 +128,9 @@ func TestLegacyHistoricalVersionsCanRollbackAndRepublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	var storedVersions int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM ruleset_versions`).Scan(&storedVersions); err != nil {
+	if err := s.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM ruleset_versions`).Scan(&storedVersions); err != nil {
 		t.Fatal(err)
 	}
 	if storedVersions != 3 {
@@ -172,7 +172,7 @@ func TestLegacyMigrationRetriesFromBackupAfterInterruptedDatabaseCreation(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	ruleset := s.ActiveRuleset()
 	if ruleset == nil || len(ruleset.GetRules()) != 1 || ruleset.GetRules()[0].GetId() != "no-secret-literals" || len(ruleset.GetRules()[0].GetTriggers()) != 1 {
 		t.Fatalf("legacy backup was not retried: %+v", ruleset)
@@ -191,7 +191,7 @@ func TestUpsertRuleMigratesRecognizedLegacyPlanCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	rule, err := s.UpsertRule(&roomv1.Rule{
 		Id:      "legacy-auth-context",
@@ -214,7 +214,7 @@ func TestUpsertRuleRejectsUnknownLegacyPlanCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	_, err = s.UpsertRule(&roomv1.Rule{
 		Id:      "unknown-legacy-check",
@@ -254,7 +254,7 @@ func TestActiveRulesetIfChangedSkipsCurrentVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	active := s.ActiveRuleset()
 	if active == nil {
@@ -280,7 +280,7 @@ func TestRulesetHistoryIsStoredSeparatelyAndSurvivesReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	var statePayload []byte
-	if err := s.db.QueryRow(`SELECT snapshot FROM room_state WHERE id = 1`).Scan(&statePayload); err != nil {
+	if err := s.db.QueryRowContext(t.Context(), `SELECT snapshot FROM room_state WHERE id = 1`).Scan(&statePayload); err != nil {
 		t.Fatal(err)
 	}
 	state := &roomv1.StoreSnapshot{}
@@ -298,7 +298,7 @@ func TestRulesetHistoryIsStoredSeparatelyAndSurvivesReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reopened.Close()
+	defer func() { _ = reopened.Close() }()
 	if reopened.ActiveRuleset().GetVersion() != second.GetVersion() {
 		t.Fatalf("active version = %d, want %d", reopened.ActiveRuleset().GetVersion(), second.GetVersion())
 	}
@@ -335,14 +335,14 @@ func TestAuditedPublishIsAtomicOnAuditConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 
 	before := s.ActiveRuleset()
 	existing := &roomv1.AuditEvent{Id: "publish-event", Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_RULESET_PUBLISHED, Repository: "github.com/acme/room"}
 	if _, err := s.AppendAudit(existing); err != nil {
 		t.Fatal(err)
 	}
-	conflicting := proto.Clone(existing).(*roomv1.AuditEvent)
+	conflicting := proto.CloneOf(existing)
 	conflicting.Repository = "github.com/other/repo"
 	if _, err := s.PublishAudited("test", "must roll back", conflicting); err == nil {
 		t.Fatal("publish succeeded with a conflicting audit id")
@@ -353,7 +353,7 @@ func TestAuditedPublishIsAtomicOnAuditConflict(t *testing.T) {
 	}
 
 	var versions int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM ruleset_versions`).Scan(&versions); err != nil {
+	if err := s.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM ruleset_versions`).Scan(&versions); err != nil {
 		t.Fatal(err)
 	}
 	if versions != 1 {
@@ -366,8 +366,8 @@ func TestDraftAndPolicyMutationsDoNotRewriteVersionHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
-	if _, err := s.db.Exec(`CREATE TRIGGER reject_version_rewrite BEFORE INSERT ON ruleset_versions BEGIN SELECT RAISE(ABORT, 'history rewrite'); END`); err != nil {
+	defer func() { _ = s.Close() }()
+	if _, err := s.db.ExecContext(t.Context(), `CREATE TRIGGER reject_version_rewrite BEFORE INSERT ON ruleset_versions BEGIN SELECT RAISE(ABORT, 'history rewrite'); END`); err != nil {
 		t.Fatal(err)
 	}
 

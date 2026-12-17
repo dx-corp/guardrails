@@ -188,11 +188,11 @@ func testRuleset(signal roomv1.SignalKind, severity roomv1.Severity) *roomv1.Rul
 
 func completeReport(phase roomv1.AnalysisPhase, signals ...roomv1.SignalKind) *roomv1.AnalysisReport {
 	digest := sha256.Sum256([]byte("artifact"))
-	identity := proto.Clone(testIdentity).(*roomv1.AnalyzerIdentity)
+	identity := proto.CloneOf(testIdentity)
 	receipt := &roomv1.AnalyzerReceipt{Analyzer: identity, Status: roomv1.AnalysisStatus_ANALYSIS_STATUS_COMPLETE, InputSha256: digest[:]}
 	for _, signal := range signals {
 		receipt.CoveredSignals = append(receipt.CoveredSignals, signal)
-		receipt.Signals = append(receipt.Signals, &roomv1.SecuritySignal{Kind: signal, Analyzer: proto.Clone(identity).(*roomv1.AnalyzerIdentity), ConfidenceBasisPoints: 9000, Fingerprint: "finding"})
+		receipt.Signals = append(receipt.Signals, &roomv1.SecuritySignal{Kind: signal, Analyzer: proto.CloneOf(identity), ConfidenceBasisPoints: 9000, Fingerprint: "finding"})
 	}
 	return &roomv1.AnalysisReport{ReportId: "report", Status: roomv1.AnalysisStatus_ANALYSIS_STATUS_COMPLETE, Artifact: &roomv1.ArtifactRef{Phase: phase, Sha256: bytes.Clone(digest[:])}, Receipts: []*roomv1.AnalyzerReceipt{receipt}}
 }

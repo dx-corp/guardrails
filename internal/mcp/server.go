@@ -338,7 +338,7 @@ func (h *Handler) openPolicyControl(ctx context.Context, request *mcpsdk.CallToo
 		}
 		return textResult(output.Summary), output, nil
 	}
-	offered := proto.Clone(receipt).(*roomv1.McpElicitationReceipt)
+	offered := proto.CloneOf(receipt)
 	offered.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_OFFERED
 	offerOutput := &elicitationOutput{}
 	if err := h.persistElicitation(ctx, offered, offerOutput); err != nil {
@@ -379,7 +379,7 @@ func (h *Handler) elicitEvaluationResolution(ctx context.Context, request *mcpsd
 		elicitation.Action = "unsupported"
 		return h.persistElicitation(ctx, receipt, elicitation)
 	}
-	offered := proto.Clone(receipt).(*roomv1.McpElicitationReceipt)
+	offered := proto.CloneOf(receipt)
 	offered.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_OFFERED
 	offerOutput := &elicitationOutput{}
 	if err := h.persistElicitation(ctx, offered, offerOutput); err != nil {

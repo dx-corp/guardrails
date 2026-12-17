@@ -173,9 +173,9 @@ func (s *stubAgentRulesService) EvaluatePlan(context.Context, *connect.Request[r
 }
 
 func (s *stubAgentRulesService) EvaluateDiff(context.Context, *connect.Request[roomv1.EvaluateDiffRequest]) (*connect.Response[roomv1.EvaluateDiffResponse], error) {
-	return nil, nil
+	return nil, errors.New("unexpected test RPC")
 }
 
 func (s *stubAgentRulesService) ReportEvaluation(context.Context, *connect.Request[roomv1.ReportEvaluationRequest]) (*connect.Response[roomv1.ReportEvaluationResponse], error) {
-	return nil, nil
+	return nil, errors.New("unexpected test RPC")
 }

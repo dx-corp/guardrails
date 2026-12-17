@@ -198,7 +198,7 @@ func TestEvaluateIgnoresDisplayAndEndpointStrings(t *testing.T) {
 	first := trustedProxyInvocation("github", "get_issue")
 	first.Transport = "friendly github get_issue label"
 	first.Endpoint = "https://example.invalid/shell/execute"
-	second := proto.Clone(first).(*roomv1.McpInvocation)
+	second := proto.CloneOf(first)
 	second.Transport = "totally different display copy"
 	second.Endpoint = "stdio://delete-everything"
 

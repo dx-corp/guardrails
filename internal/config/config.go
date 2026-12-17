@@ -168,7 +168,7 @@ func (c Config) ValidateMCPControlPlane() error {
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
 		return errors.New("ROOM_CONTROL_PLANE_URL must not contain a query or fragment")
 	}
-	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopbackHost(parsed.Hostname())) {
+	if parsed.Scheme != "https" && (parsed.Scheme != "http" || !isLoopbackHost(parsed.Hostname())) {
 		return errors.New("ROOM_CONTROL_PLANE_URL must use HTTPS unless it targets loopback")
 	}
 	return nil
@@ -228,7 +228,7 @@ func LoadTokenFile(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil {
 		return "", err

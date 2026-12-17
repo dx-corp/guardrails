@@ -35,7 +35,7 @@ func TestRegistryConstruction(t *testing.T) {
 			v.CoveredClaims = []roomv1.ReviewClaimKind{roomv1.ReviewClaimKind(99)}
 		})}},
 		{name: "duplicate coverage", values: []*roomv1.ReviewVerifierIdentity{mutateVerifier(validDeterministic, func(v *roomv1.ReviewVerifierIdentity) { v.CoveredClaims = append(v.CoveredClaims, v.CoveredClaims[0]) })}},
-		{name: "duplicate id", values: []*roomv1.ReviewVerifierIdentity{validDeterministic, proto.Clone(validDeterministic).(*roomv1.ReviewVerifierIdentity)}},
+		{name: "duplicate id", values: []*roomv1.ReviewVerifierIdentity{validDeterministic, proto.CloneOf(validDeterministic)}},
 		{name: "conflicting duplicate id", values: []*roomv1.ReviewVerifierIdentity{validDeterministic, mutateVerifier(validDeterministic, func(v *roomv1.ReviewVerifierIdentity) { v.Analyzer.Version = "2" })}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -62,7 +62,7 @@ func TestRegistryResolveExactIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reordered := proto.Clone(trusted).(*roomv1.ReviewVerifierIdentity)
+	reordered := proto.CloneOf(trusted)
 	reordered.CoveredClaims[0], reordered.CoveredClaims[1] = reordered.CoveredClaims[1], reordered.CoveredClaims[0]
 	resolved, reason := registry.Resolve(reordered)
 	if reason != roomv1.ReviewVerificationReason_REVIEW_VERIFICATION_REASON_UNSPECIFIED {
@@ -126,7 +126,7 @@ func verifier(id string, kind roomv1.ReviewVerifierKind, claims ...roomv1.Review
 }
 
 func mutateVerifier(value *roomv1.ReviewVerifierIdentity, mutate func(*roomv1.ReviewVerifierIdentity)) *roomv1.ReviewVerifierIdentity {
-	copyValue := proto.Clone(value).(*roomv1.ReviewVerifierIdentity)
+	copyValue := proto.CloneOf(value)
 	mutate(copyValue)
 	return copyValue
 }

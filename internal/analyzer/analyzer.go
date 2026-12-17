@@ -395,7 +395,7 @@ func (a *externalAnalyzer) failure(report *roomv1.AnalysisReport, status roomv1.
 }
 
 func cloneIdentity(identity *roomv1.AnalyzerIdentity) *roomv1.AnalyzerIdentity {
-	return proto.Clone(identity).(*roomv1.AnalyzerIdentity)
+	return proto.CloneOf(identity)
 }
 
 func decodeDigest(value string) ([]byte, error) {

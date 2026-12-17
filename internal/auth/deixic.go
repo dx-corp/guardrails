@@ -37,6 +37,7 @@ type Deixic struct {
 	path, organization, workspace string
 	client                        *http.Client
 	setup                         sdk.DeixicPublicServiceClient
+	storeDigest                   [sha256.Size]byte
 }
 
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -52,14 +53,18 @@ func NewDeixicWithTransport(path string, transport http.RoundTripper) (*Deixic, 
 		return nil, err
 	}
 	c := &http.Client{Transport: transport, Timeout: 5 * time.Second, CheckRedirect: noRedirect}
-	return &Deixic{path, b.Organization, b.Workspace, c, sdk.NewDeixicPublicServiceClient(c, platformOrigin)}, nil
+	key, err := json.Marshal([]string{b.Organization, b.Workspace})
+	if err != nil {
+		return nil, err
+	}
+	return &Deixic{path: path, organization: b.Organization, workspace: b.Workspace, client: c,
+		setup: sdk.NewDeixicPublicServiceClient(c, platformOrigin), storeDigest: sha256.Sum256(key)}, nil
 }
 
 // StorePath prevents a changed binding or auth mode from reusing another
 // workspace's rules, credential history or audit records.
 func (d *Deixic) StorePath(base string) string {
-	key, _ := json.Marshal([]string{d.organization, d.workspace})
-	return fmt.Sprintf("%s.deixic-%x.db", base, sha256.Sum256(key))
+	return fmt.Sprintf("%s.deixic-%x.db", base, d.storeDigest)
 }
 
 func readBindings(path string) (bindings, error) {
@@ -67,7 +72,7 @@ func readBindings(path string) (bindings, error) {
 	if err != nil {
 		return bindings{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	dec := json.NewDecoder(f)
 	dec.DisallowUnknownFields()
 	var b bindings
@@ -107,7 +112,10 @@ func (b bindings) principal(subject string) (Principal, error) {
 		}
 		// Platform subjects can contain characters outside Room's token ID alphabet.
 		// Use a stable non-secret identifier for audit and MCP session isolation.
-		data, _ := json.Marshal([]any{b.Organization, b.Workspace, subject, p.Role, p.Scope})
+		data, err := json.Marshal([]any{b.Organization, b.Workspace, subject, p.Role, p.Scope})
+		if err != nil {
+			return Principal{}, err
+		}
 		p.ID = fmt.Sprintf("deixic-%x", sha256.Sum256(data))
 		return p, validatePrincipal(p)
 	}
@@ -176,7 +184,7 @@ func (d *Deixic) authenticate(ctx context.Context, token string) (Principal, err
 	if err != nil {
 		return Principal{}, ErrUnauthenticated
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var i introspection
 	dec := json.NewDecoder(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusOK || dec.Decode(&i) != nil || ensureJSONEOF(dec) != nil {

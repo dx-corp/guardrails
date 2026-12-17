@@ -39,7 +39,7 @@ func run(ctx context.Context, args []string) error {
 	cfg := config.Load()
 	if args[0] == "token" {
 		if cfg.Deixic {
-			return errors.New("Deixic issues access tokens through Identity")
+			return errors.New("use Deixic Identity to issue access tokens")
 		}
 		return issueToken(cfg, args[1:])
 	}
@@ -60,6 +60,10 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	httpClient := auth.NewHTTPClientWithTimeout(token, cfg.ClientTimeout)
+	if args[0] == "watch-rules" {
+		// Keep the short response-header deadline while allowing a long-lived stream.
+		httpClient.Timeout = max(cfg.ClientTimeout, 30*time.Minute)
+	}
 	client := agentclient.NewAuthenticatedWithTimeout(cfg.ServerURL, agentclient.DefaultCachePath(), token, cfg.ClientTimeout)
 	serverURL := strings.TrimRight(cfg.ServerURL, "/")
 	rawAgent := roomv1connect.NewAgentRulesServiceClient(httpClient, serverURL)
@@ -88,7 +92,7 @@ func run(ctx context.Context, args []string) error {
 }
 
 func usage() error {
-	return fmt.Errorf("usage: roomctl rules | sync-rules | watch-rules | publish | hook <prompt|pre-tool|pre-mcp|post-tool> | token issue --id ID --role admin|reviewer|agent [--human-operator] [--workspace ID --repository REPO --agent ID] [--hook-provider none|claude_code|codex|cursor | --mcp-proxy]")
+	return errors.New("usage: roomctl rules | sync-rules | watch-rules | publish | hook <prompt|pre-tool|pre-mcp|post-tool> | token issue --id ID --role admin|reviewer|agent [--human-operator] [--workspace ID --repository REPO --agent ID] [--hook-provider none|claude_code|codex|cursor | --mcp-proxy]")
 }
 
 func issueToken(cfg config.Config, args []string) error {
@@ -197,7 +201,10 @@ func runHook(ctx context.Context, client *agentclient.Client, service roomv1conn
 	raw, _ := io.ReadAll(os.Stdin)
 	payload := map[string]any{}
 	_ = json.Unmarshal(raw, &payload)
-	input := evaluationInput(payload, raw)
+	input, inputErr := evaluationInput(ctx, payload, raw)
+	if inputErr != nil {
+		return hookFailure(args[0], inputErr)
+	}
 
 	var result *roomv1.EvaluationResult
 	switch args[0] {
@@ -214,7 +221,7 @@ func runHook(ctx context.Context, client *agentclient.Client, service roomv1conn
 			return hookFailure(args[0], err)
 		}
 	case "post-tool":
-		diff := gitDiff()
+		diff := gitDiff(ctx)
 		if diff != "" {
 			input.Diff = diff
 		}
@@ -265,13 +272,16 @@ func typedMCPInvocation(payload map[string]any) (*roomv1.McpInvocation, bool) {
 	return &roomv1.McpInvocation{ServerId: stringField(raw, "server_id"), ToolName: stringField(raw, "tool_name"), Transport: stringField(raw, "transport"), Endpoint: stringField(raw, "endpoint"), Provider: provider, ProviderToolId: stringField(raw, "provider_tool_id"), IdentityAssurance: assurance}, true
 }
 
-func evaluationInput(payload map[string]any, raw []byte) *roomv1.EvaluationInput {
+func evaluationInput(ctx context.Context, payload map[string]any, raw []byte) (*roomv1.EvaluationInput, error) {
 	event := stringField(payload, "hook_event_name")
 	cwd := stringField(payload, "cwd")
 	toolName := stringField(payload, "tool_name")
 	prompt := stringField(payload, "prompt")
 	toolInput := payload["tool_input"]
-	toolJSON, _ := json.Marshal(toolInput)
+	toolJSON, err := json.Marshal(toolInput)
+	if err != nil {
+		return nil, err
+	}
 	plan := strings.TrimSpace(strings.Join([]string{
 		"hook_event=" + event,
 		"tool_name=" + toolName,
@@ -281,18 +291,18 @@ func evaluationInput(payload map[string]any, raw []byte) *roomv1.EvaluationInput
 	}, "\n"))
 	return &roomv1.EvaluationInput{
 		Context: &roomv1.EvaluationContext{
-			Repository:   repositoryName(),
+			Repository:   repositoryName(ctx),
 			AgentType:    agentType(),
 			Cwd:          cwd,
-			ChangedFiles: hookChangedFiles(payload),
+			ChangedFiles: hookChangedFiles(ctx, payload),
 		},
 		Plan: plan,
-		Diff: gitDiff(),
-	}
+		Diff: gitDiff(ctx),
+	}, nil
 }
 
-func hookChangedFiles(payload map[string]any) []string {
-	files := gitChangedFiles()
+func hookChangedFiles(ctx context.Context, payload map[string]any) []string {
+	files := gitChangedFiles(ctx)
 	files = append(files, hookFilePaths(payload)...)
 	return uniqueNonEmpty(files)
 }
@@ -341,7 +351,7 @@ func uniqueNonEmpty(values []string) []string {
 
 func writeHookDecision(kind string, result *roomv1.EvaluationResult) error {
 	if result == nil {
-		return hookFailure(kind, errors.New("Room returned an empty evaluation"))
+		return hookFailure(kind, errors.New("empty evaluation from Room"))
 	}
 	if result.GetDecision() == roomv1.Decision_DECISION_ALLOW {
 		return nil
@@ -450,16 +460,16 @@ func stringField(payload map[string]any, key string) string {
 	return value
 }
 
-func gitDiff() string {
-	out, err := exec.Command("git", "diff", "--no-ext-diff").Output()
+func gitDiff(ctx context.Context) string {
+	out, err := exec.CommandContext(ctx, "git", "diff", "--no-ext-diff").Output()
 	if err != nil {
 		return ""
 	}
 	return string(out)
 }
 
-func gitChangedFiles() []string {
-	out, err := exec.Command("git", "diff", "--name-only").Output()
+func gitChangedFiles(ctx context.Context) []string {
+	out, err := exec.CommandContext(ctx, "git", "diff", "--name-only").Output()
 	if err != nil {
 		return nil
 	}
@@ -473,8 +483,8 @@ func gitChangedFiles() []string {
 	return files
 }
 
-func repositoryName() string {
-	out, err := exec.Command("git", "config", "--get", "remote.origin.url").Output()
+func repositoryName(ctx context.Context) string {
+	out, err := exec.CommandContext(ctx, "git", "config", "--get", "remote.origin.url").Output()
 	if err != nil {
 		wd, _ := os.Getwd()
 		return wd

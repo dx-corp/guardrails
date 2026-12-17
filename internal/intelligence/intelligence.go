@@ -315,7 +315,7 @@ func Tune(candidate *roomv1.PolicyCandidate, replays []*roomv1.PolicyReplayRun, 
 		}
 	}
 
-	updated := proto.Clone(candidate).(*roomv1.PolicyCandidate)
+	updated := proto.CloneOf(candidate)
 	now := timestamppb.Now()
 	updated.UpdatedAt = now
 	updated.Metrics = bestMetrics

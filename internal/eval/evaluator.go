@@ -24,7 +24,7 @@ func NewPolicy(trusted []*roomv1.AnalyzerIdentity, auditOnly bool) *Policy {
 	identities := make(map[string]*roomv1.AnalyzerIdentity, len(trusted))
 	for _, identity := range trusted {
 		if identity != nil && identity.GetId() != "" {
-			identities[identity.GetId()] = proto.Clone(identity).(*roomv1.AnalyzerIdentity)
+			identities[identity.GetId()] = proto.CloneOf(identity)
 		}
 	}
 	return &Policy{trusted: identities, auditOnly: auditOnly}
@@ -44,7 +44,7 @@ func (p *Policy) Evaluate(ruleset *roomv1.RulesetVersion, context *roomv1.Evalua
 		}
 		for _, receipt := range report.GetReceipts() {
 			if receipt != nil {
-				result.AnalyzerReceipts = append(result.AnalyzerReceipts, proto.Clone(receipt).(*roomv1.AnalyzerReceipt))
+				result.AnalyzerReceipts = append(result.AnalyzerReceipts, proto.CloneOf(receipt))
 			}
 		}
 	}
@@ -320,7 +320,7 @@ func cloneContext(context *roomv1.EvaluationContext) *roomv1.EvaluationContext {
 	if context == nil {
 		return &roomv1.EvaluationContext{}
 	}
-	return proto.Clone(context).(*roomv1.EvaluationContext)
+	return proto.CloneOf(context)
 }
 
 func dedupeKinds(values []roomv1.SignalKind) []roomv1.SignalKind {

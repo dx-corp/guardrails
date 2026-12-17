@@ -43,14 +43,14 @@ func (r *Registry) Resolve(identity *roomv1.ReviewVerifierIdentity) (*roomv1.Rev
 	if err != nil || !proto.Equal(trusted, candidate) {
 		return nil, roomv1.ReviewVerificationReason_REVIEW_VERIFICATION_REASON_VERIFIER_IDENTITY_MISMATCH
 	}
-	return proto.Clone(trusted).(*roomv1.ReviewVerifierIdentity), roomv1.ReviewVerificationReason_REVIEW_VERIFICATION_REASON_UNSPECIFIED
+	return proto.CloneOf(trusted), roomv1.ReviewVerificationReason_REVIEW_VERIFICATION_REASON_UNSPECIFIED
 }
 
 func canonicalVerifier(value *roomv1.ReviewVerifierIdentity, rejectDuplicateCoverage bool) (*roomv1.ReviewVerifierIdentity, error) {
 	if value == nil || value.GetAnalyzer() == nil {
 		return nil, errors.New("identity is required")
 	}
-	copyValue := proto.Clone(value).(*roomv1.ReviewVerifierIdentity)
+	copyValue := proto.CloneOf(value)
 	copyValue.Analyzer.Id = strings.TrimSpace(copyValue.Analyzer.GetId())
 	copyValue.Analyzer.Version = strings.TrimSpace(copyValue.Analyzer.GetVersion())
 	if copyValue.Analyzer.GetId() == "" {

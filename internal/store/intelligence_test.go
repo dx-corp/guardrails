@@ -41,11 +41,11 @@ func TestReviewFindingPersistenceIdempotencyAndIsolation(t *testing.T) {
 	if err != nil || loaded.GetInvariant() != "authorization is derived from a trusted principal" {
 		t.Fatalf("stored finding was aliased: finding=%+v err=%v", loaded, err)
 	}
-	retryFinding := proto.Clone(loaded).(*roomv1.ReviewFinding)
+	retryFinding := proto.CloneOf(loaded)
 	if repeated, err := database.UpsertReviewFinding(retryFinding); err != nil || repeated.GetId() != "finding-1" {
 		t.Fatalf("idempotent finding retry: finding=%+v err=%v", repeated, err)
 	}
-	conflictingFinding := proto.Clone(retryFinding).(*roomv1.ReviewFinding)
+	conflictingFinding := proto.CloneOf(retryFinding)
 	conflictingFinding.Impact = "different immutable payload"
 	if _, err := database.UpsertReviewFinding(conflictingFinding); err == nil {
 		t.Fatal("conflicting finding id reuse was accepted")
@@ -62,7 +62,7 @@ func TestReviewFindingPersistenceIdempotencyAndIsolation(t *testing.T) {
 	if repeated, err := database.AppendReviewOutcome(loaded.GetId(), outcome); err != nil || len(repeated.GetOutcomes()) != 1 {
 		t.Fatalf("idempotent outcome retry: finding=%+v err=%v", repeated, err)
 	}
-	conflictingOutcome := proto.Clone(outcome).(*roomv1.ReviewOutcome)
+	conflictingOutcome := proto.CloneOf(outcome)
 	conflictingOutcome.Kind = roomv1.ReviewOutcomeKind_REVIEW_OUTCOME_KIND_REJECTED
 	if _, err := database.AppendReviewOutcome(loaded.GetId(), conflictingOutcome); err == nil {
 		t.Fatal("conflicting outcome id reuse was accepted")
@@ -82,7 +82,7 @@ func TestReviewFindingPersistenceIdempotencyAndIsolation(t *testing.T) {
 	if repeated, err := database.AppendReviewAdjudication(loaded.GetId(), adjudication); err != nil || len(repeated.GetAdjudications()) != 1 {
 		t.Fatalf("idempotent adjudication retry: finding=%+v err=%v", repeated, err)
 	}
-	conflictingAdjudication := proto.Clone(adjudication).(*roomv1.ReviewAdjudication)
+	conflictingAdjudication := proto.CloneOf(adjudication)
 	conflictingAdjudication.Verdict = roomv1.AdjudicationVerdict_ADJUDICATION_VERDICT_INVALID
 	if _, err := database.AppendReviewAdjudication(loaded.GetId(), conflictingAdjudication); err == nil {
 		t.Fatal("conflicting adjudication id reuse was accepted")
@@ -106,7 +106,7 @@ func TestReviewFindingPersistenceIdempotencyAndIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	loaded, err = database.ReviewFinding("finding-1")
 	if err != nil || len(loaded.GetOutcomes()) != 1 || len(loaded.GetAdjudications()) != 1 {
 		t.Fatalf("finding did not survive restart: finding=%+v err=%v", loaded, err)
@@ -163,7 +163,7 @@ func TestPolicyCandidateReplayAndTuningPersistence(t *testing.T) {
 	if err := database.SavePolicyReplay(replay); err != nil {
 		t.Fatalf("idempotent replay retry: %v", err)
 	}
-	conflictingReplay := proto.Clone(replay).(*roomv1.PolicyReplayRun)
+	conflictingReplay := proto.CloneOf(replay)
 	conflictingReplay.Cases[0].ActualMatch = false
 	if err := database.SavePolicyReplay(conflictingReplay); err == nil {
 		t.Fatal("conflicting replay id reuse was accepted")
@@ -186,7 +186,7 @@ func TestPolicyCandidateReplayAndTuningPersistence(t *testing.T) {
 	if err := database.SaveTuningDecision(decision); err != nil {
 		t.Fatalf("idempotent tuning retry: %v", err)
 	}
-	conflictingDecision := proto.Clone(decision).(*roomv1.TuningDecision)
+	conflictingDecision := proto.CloneOf(decision)
 	conflictingDecision.NewConfidenceBasisPoints = 7000
 	if err := database.SaveTuningDecision(conflictingDecision); err == nil {
 		t.Fatal("conflicting tuning decision id reuse was accepted")
@@ -206,7 +206,7 @@ func TestPolicyCandidateReplayAndTuningPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	if replays, err := database.ListPolicyReplayRuns("candidate-1", 10); err != nil || len(replays) != 1 {
 		t.Fatalf("replay did not survive restart: count=%d err=%v", len(replays), err)
 	}
@@ -217,7 +217,7 @@ func TestPolicyCandidateReplayAndTuningPersistence(t *testing.T) {
 
 func TestApplyPolicyCandidateMaterializesAndPublishesRolloutStages(t *testing.T) {
 	database := candidateApplicationStore(t)
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 
 	var previousVersion int32
 	for i, stage := range []roomv1.RolloutStage{
@@ -258,7 +258,7 @@ func TestApplyPolicyCandidateMaterializesAndPublishesRolloutStages(t *testing.T)
 
 func TestApplyPolicyCandidatePauseDisablesRuleInNewVersion(t *testing.T) {
 	database := candidateApplicationStore(t)
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	current, _ := database.PolicyCandidate("candidate-apply")
 	shadow := nextCandidateRevision(current)
 	shadow.RolloutStage = roomv1.RolloutStage_ROLLOUT_STAGE_SHADOW
@@ -282,7 +282,7 @@ func TestApplyPolicyCandidatePauseDisablesRuleInNewVersion(t *testing.T) {
 
 func TestApplyPolicyCandidateRejectsStaleCAS(t *testing.T) {
 	database := candidateApplicationStore(t)
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	stale, _ := database.PolicyCandidate("candidate-apply")
 	shadow := nextCandidateRevision(stale)
 	shadow.RolloutStage = roomv1.RolloutStage_ROLLOUT_STAGE_SHADOW
@@ -303,7 +303,7 @@ func TestApplyPolicyCandidateRejectsStaleCAS(t *testing.T) {
 
 func TestApplyPolicyCandidateAuditFailureRollsBackEverything(t *testing.T) {
 	database := candidateApplicationStore(t)
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	baselineVersion := database.ActiveRuleset().GetVersion()
 	baselineRuleCount := len(database.ListRules(true))
 	occurredAt := timestamppb.Now()
@@ -344,7 +344,7 @@ func TestApplyPolicyCandidateAuditFailureRollsBackEverything(t *testing.T) {
 
 func TestApplyPolicyCandidatePersistsTuningDecisionAtomically(t *testing.T) {
 	database := candidateApplicationStore(t)
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	current, _ := database.PolicyCandidate("candidate-apply")
 	next := nextCandidateRevision(current)
 	next.RolloutStage = roomv1.RolloutStage_ROLLOUT_STAGE_SHADOW
@@ -446,7 +446,7 @@ func TestAuditedIntelligenceMutationsRollbackOnAuditConflict(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer database.Close()
+			defer func() { _ = database.Close() }()
 			occurredAt := timestamppb.Now()
 			seed := &roomv1.AuditEvent{Id: "audit-conflict", Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_UPDATED, OccurredAt: occurredAt, SubjectId: "original"}
 			if _, err := database.AppendAudit(seed); err != nil {
@@ -466,7 +466,7 @@ func TestApplyPolicyCandidateSupersedesActiveRevisionForStableRule(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	first, err := database.UpsertPolicyCandidate(validAtomicCandidate("revision-1", "stable-rule"))
 	if err != nil {
 		t.Fatal(err)
@@ -510,7 +510,7 @@ func TestUpsertPolicyCandidatesAuditedRollsBackOnLateAuditConflict(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	occurredAt := timestamppb.Now()
 	seed := &roomv1.AuditEvent{Id: "late-conflict", Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_INFERRED, OccurredAt: occurredAt, SubjectId: "existing"}
 	if _, err := database.AppendAudit(seed); err != nil {
@@ -544,7 +544,7 @@ func TestUpsertPolicyCandidatesAuditedRejectsMisalignedBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	if _, err := database.UpsertPolicyCandidatesAudited([]*roomv1.PolicyCandidate{validAtomicCandidate("candidate", "rule")}, nil); err == nil {
 		t.Fatal("candidate and audit length mismatch was accepted")
 	}
@@ -555,7 +555,7 @@ func TestReviewIntelligenceValidationBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	invalidFinding := &roomv1.ReviewFinding{Id: "finding", Source: &roomv1.ReviewSource{Repository: "repo"}, ClaimKind: roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_SECURITY_BOUNDARY, Severity: roomv1.Severity_SEVERITY_HIGH, ConfidenceBasisPoints: 10001}
 	if _, err := database.UpsertReviewFinding(invalidFinding); err == nil {
 		t.Fatal("out-of-range finding confidence was accepted")
@@ -641,7 +641,7 @@ func TestReviewIntelligenceReadsRejectCorruption(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			database := seededIntelligenceStore(t)
-			defer database.Close()
+			defer func() { _ = database.Close() }()
 			test.corrupt(t, database)
 			if err := test.read(database); err == nil {
 				t.Fatal("corrupted record was accepted")
@@ -670,7 +670,7 @@ func candidateApplicationStore(t *testing.T) *Store {
 		CreatedBy:                    "policy-agent",
 	}
 	if _, err := database.UpsertPolicyCandidate(candidate); err != nil {
-		database.Close()
+		_ = database.Close()
 		t.Fatal(err)
 	}
 	return database
@@ -704,7 +704,7 @@ func validAtomicCandidate(id, ruleID string) *roomv1.PolicyCandidate {
 }
 
 func nextCandidateRevision(candidate *roomv1.PolicyCandidate) *roomv1.PolicyCandidate {
-	next := proto.Clone(candidate).(*roomv1.PolicyCandidate)
+	next := proto.CloneOf(candidate)
 	next.UpdatedAt = timestamppb.New(candidate.GetUpdatedAt().AsTime().Add(time.Nanosecond))
 	return next
 }
@@ -787,7 +787,7 @@ func validTuningDecision() *roomv1.TuningDecision {
 
 func execCorruption(t *testing.T, database *Store, query string, args ...any) {
 	t.Helper()
-	if _, err := database.db.Exec(query, args...); err != nil {
+	if _, err := database.db.ExecContext(t.Context(), query, args...); err != nil {
 		t.Fatalf("corrupt stored record: %v", err)
 	}
 }
@@ -795,7 +795,7 @@ func execCorruption(t *testing.T, database *Store, query string, args ...any) {
 func assertDeterministicBlob(t *testing.T, database *Store, table, idColumn, id string, message proto.Message) {
 	t.Helper()
 	var payload, digest []byte
-	if err := database.db.QueryRow(`SELECT payload, payload_sha256 FROM `+table+` WHERE `+idColumn+` = ?`, id).Scan(&payload, &digest); err != nil {
+	if err := database.db.QueryRowContext(t.Context(), `SELECT payload, payload_sha256 FROM `+table+` WHERE `+idColumn+` = ?`, id).Scan(&payload, &digest); err != nil {
 		t.Fatalf("read %s blob: %v", table, err)
 	}
 	wantPayload, wantDigest, err := deterministicPayload(message)
