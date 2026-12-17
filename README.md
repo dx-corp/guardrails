@@ -1,6 +1,40 @@
 # Room
 
-Room is a self-hosted guardrail control plane for coding agents. It publishes
+Room checks coding-agent changes against repository policies. The CLI and
+stdio MCP server default to Deixic and use your signed-in workspace.
+
+## Hosted quick start
+
+1. Install Deixic Code and build Room with `go install ./cmd/roomctl ./cmd/room-mcp-stdio`.
+   Run `roomctl login` if you need to sign in with a device code.
+2. In [Code Security](https://app.deixic.com/code-security), open **Agent guardrails**.
+   A workspace admin can open a GitHub repository by owner/name, publish a
+   policy in audit, warn or block mode and grant access to a Deixic subject.
+   The first publisher receives access. Restoring a version leaves grants alone.
+3. In a checkout with a GitHub origin, run `roomctl rules` and `roomctl check`.
+   To target an explicit policy, set `ROOM_REPOSITORY=owner/name`.
+   Check sends the tracked diff against HEAD (including staged changes) to
+   Deixic. For a specific patch use `git diff --cached | roomctl check --stdin`.
+   Review changes before sending them. Untracked files are outside the default diff.
+   The repository name selects policy. It does not verify GitHub provenance.
+4. Run `room-mcp-stdio` from the same checkout for `room_get_rules` and
+   `room_check_diff`. The bundled hooks provide rule context before edits and
+   evaluate the tracked diff after edits. They do not submit prompt or tool inputs.
+   Check **Activity** for decision IDs and matched rules. Ask Dex for the
+   repository's recent Room decisions using its workspace read.
+
+Hosted checks cover recognized token patterns, direct Go SQL concatenation
+with HTTP request values and unsafe Rust additions missing a preceding
+`// SAFETY:` comment. These added-line checks accept UTF-8 Git patches up to
+512 KiB. They do not run a full repository scan. A block, indeterminate result
+or unavailable check makes `roomctl check` exit unsuccessfully. Room records
+the decision and input digest without storing the patch in policy history.
+
+## Self-hosted Room
+
+For the standalone control plane set `ROOM_SERVER_URL=http://127.0.0.1:8787`
+or your own HTTPS endpoint. Explicit local authentication and token settings
+also keep clients on the standalone path. The daemon publishes
 immutable, scoped rulesets; evaluates trusted analyzer receipts; governs typed
 MCP identities; and records durable audit events.
 
@@ -14,7 +48,7 @@ flowchart LR
     Dashboard --> API
 ```
 
-## Capabilities
+### Standalone capabilities
 
 - ConnectRPC and Protobuf admin/agent APIs.
 - Four focused MCP tools: `room_get_rules`, `room_analyze_plan`, `room_check_diff`, and `room_open_policy_control`.

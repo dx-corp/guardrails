@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/haasonsaas/room/internal/config"
+	"github.com/haasonsaas/room/internal/hosted"
 	roommcp "github.com/haasonsaas/room/internal/mcp"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -18,6 +19,9 @@ func main() {
 }
 
 func run(ctx context.Context) error {
+	if hosted.Default() {
+		return hosted.Serve(ctx)
+	}
 	cfg := config.Load()
 	if err := cfg.ValidateClient(); err != nil {
 		return fmt.Errorf("invalid upstream configuration: %w", err)
