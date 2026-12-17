@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -58,7 +59,7 @@ func TestIssueOrUpdateTokenStoresOnlyDigestAndAuthenticates(t *testing.T) {
 	if got != want {
 		t.Fatalf("principal = %#v, want %#v", got, want)
 	}
-	if _, err := registry.Authenticate(token + "tampered"); err != ErrUnauthenticated {
+	if _, err := registry.Authenticate(token + "tampered"); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("tampered token error = %v, want ErrUnauthenticated", err)
 	}
 }
@@ -135,7 +136,7 @@ func TestRotateAgentScopeRequiresHumanApprovalAndPersistsReceiptAtomically(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.Authenticate(oldToken); err != ErrUnauthenticated {
+	if _, err := registry.Authenticate(oldToken); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("old token remains valid: %v", err)
 	}
 	principal, err := registry.Authenticate(newToken)
@@ -240,14 +241,14 @@ func TestLoadRegistryRejectsPermissiveMode(t *testing.T) {
 }
 
 func TestExtractBearer(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer room_client_secret")
 	if got, err := ExtractBearer(req); err != nil || got != "room_client_secret" {
 		t.Fatalf("ExtractBearer = %q, %v", got, err)
 	}
 	for _, value := range []string{"", "Basic abc", "Bearer", "Bearer one two"} {
 		req.Header.Set("Authorization", value)
-		if _, err := ExtractBearer(req); err != ErrUnauthenticated {
+		if _, err := ExtractBearer(req); !errors.Is(err, ErrUnauthenticated) {
 			t.Errorf("header %q error = %v", value, err)
 		}
 	}
@@ -283,7 +284,7 @@ func TestAuthenticationMiddlewareUsesSafeUnauthorizedResponse(t *testing.T) {
 	})
 	handler := registry.Middleware(next)
 
-	bad := httptest.NewRequest(http.MethodGet, "/", nil)
+	bad := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	bad.Header.Set("Authorization", "Bearer room_operator_wrong")
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, bad)
@@ -297,7 +298,7 @@ func TestAuthenticationMiddlewareUsesSafeUnauthorizedResponse(t *testing.T) {
 		t.Fatalf("WWW-Authenticate = %q", got)
 	}
 
-	good := httptest.NewRequest(http.MethodGet, "/", nil)
+	good := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	good.Header.Set("Authorization", "Bearer "+token)
 	recorder = httptest.NewRecorder()
 	handler.ServeHTTP(recorder, good)
@@ -327,7 +328,7 @@ func TestAuthorizationMiddlewareEnforcesRoleAndExactAgentScope(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			if tt.principal.ID != "" {
 				req = req.WithContext(WithPrincipal(req.Context(), tt.principal))
 			}

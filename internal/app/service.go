@@ -54,10 +54,10 @@ func (s *Service) Admin() *RuleAdmin  { return &RuleAdmin{Service: s} }
 func (s *Service) Agent() *AgentRules { return &AgentRules{Service: s} }
 
 func (s *Service) CreateRule(ctx context.Context, req *connect.Request[roomv1.CreateRuleRequest]) (*connect.Response[roomv1.CreateRuleResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	rule, err := s.store.UpsertRule(req.Msg.GetRule())
+	rule, err := s.store.WithContext(ctx).UpsertRule(req.Msg.GetRule())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -65,10 +65,10 @@ func (s *Service) CreateRule(ctx context.Context, req *connect.Request[roomv1.Cr
 }
 
 func (s *Service) UpdateRule(ctx context.Context, req *connect.Request[roomv1.UpdateRuleRequest]) (*connect.Response[roomv1.UpdateRuleResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	rule, err := s.store.UpsertRule(req.Msg.GetRule())
+	rule, err := s.store.WithContext(ctx).UpsertRule(req.Msg.GetRule())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -76,10 +76,10 @@ func (s *Service) UpdateRule(ctx context.Context, req *connect.Request[roomv1.Up
 }
 
 func (s *Service) DeleteRule(ctx context.Context, req *connect.Request[roomv1.DeleteRuleRequest]) (*connect.Response[roomv1.DeleteRuleResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	deleted, err := s.store.DeleteRule(req.Msg.GetRuleId())
+	deleted, err := s.store.WithContext(ctx).DeleteRule(req.Msg.GetRuleId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -87,21 +87,21 @@ func (s *Service) DeleteRule(ctx context.Context, req *connect.Request[roomv1.De
 }
 
 func (s *Service) ListRules(ctx context.Context, req *connect.Request[roomv1.ListRulesRequest]) (*connect.Response[roomv1.ListRulesResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&roomv1.ListRulesResponse{Rules: s.store.ListRules(req.Msg.GetIncludeDisabled())}), nil
+	return connect.NewResponse(&roomv1.ListRulesResponse{Rules: s.store.WithContext(ctx).ListRules(req.Msg.GetIncludeDisabled())}), nil
 }
 
 func (s *Service) PreviewRuleset(ctx context.Context, req *connect.Request[roomv1.PreviewRulesetRequest]) (*connect.Response[roomv1.PreviewRulesetResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
 	rules := req.Msg.GetRules()
 	if len(rules) == 0 {
-		rules = s.store.ListRules(false)
+		rules = s.store.WithContext(ctx).ListRules(false)
 	}
-	base := s.store.ActiveRuleset()
+	base := s.store.WithContext(ctx).ActiveRuleset()
 	preview := &roomv1.RulesetVersion{Id: "preview", Version: base.GetVersion(), Rules: rules, Hash: base.GetHash()}
 	input := req.Msg.GetInput()
 	phase, content, phaseErr := phaseAndContent(input)
@@ -119,7 +119,7 @@ func (s *Service) PublishRuleset(ctx context.Context, req *connect.Request[roomv
 		return nil, err
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_RULESET_PUBLISHED, SubjectId: principal.ID}
-	ruleset, publishErr := s.store.PublishAudited(req.Msg.GetAuthor(), req.Msg.GetNotes(), audit)
+	ruleset, publishErr := s.store.WithContext(ctx).PublishAudited(req.Msg.GetAuthor(), req.Msg.GetNotes(), audit)
 	if publishErr != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, publishErr)
 	}
@@ -132,7 +132,7 @@ func (s *Service) RollbackRuleset(ctx context.Context, req *connect.Request[room
 		return nil, err
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_RULESET_ROLLED_BACK, SubjectId: principal.ID}
-	ruleset, rollbackErr := s.store.RollbackAudited(req.Msg.GetVersion(), audit)
+	ruleset, rollbackErr := s.store.WithContext(ctx).RollbackAudited(req.Msg.GetVersion(), audit)
 	if rollbackErr != nil {
 		return nil, connect.NewError(connect.CodeNotFound, rollbackErr)
 	}
@@ -140,10 +140,10 @@ func (s *Service) RollbackRuleset(ctx context.Context, req *connect.Request[room
 }
 
 func (a *RuleAdmin) GetActiveRuleset(ctx context.Context, _ *connect.Request[roomv1.RuleAdminServiceGetActiveRulesetRequest]) (*connect.Response[roomv1.RuleAdminServiceGetActiveRulesetResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&roomv1.RuleAdminServiceGetActiveRulesetResponse{Ruleset: a.store.ActiveRuleset()}), nil
+	return connect.NewResponse(&roomv1.RuleAdminServiceGetActiveRulesetResponse{Ruleset: a.store.WithContext(ctx).ActiveRuleset()}), nil
 }
 
 func (a *AgentRules) GetActiveRuleset(ctx context.Context, _ *connect.Request[roomv1.AgentRulesServiceGetActiveRulesetRequest]) (*connect.Response[roomv1.AgentRulesServiceGetActiveRulesetResponse], error) {
@@ -151,7 +151,7 @@ func (a *AgentRules) GetActiveRuleset(ctx context.Context, _ *connect.Request[ro
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&roomv1.AgentRulesServiceGetActiveRulesetResponse{Ruleset: scopedRuleset(a.store.ActiveRuleset(), principal)}), nil
+	return connect.NewResponse(&roomv1.AgentRulesServiceGetActiveRulesetResponse{Ruleset: scopedRuleset(a.store.WithContext(ctx).ActiveRuleset(), principal)}), nil
 }
 
 func (s *Service) WatchRuleset(ctx context.Context, req *connect.Request[roomv1.WatchRulesetRequest], stream *connect.ServerStream[roomv1.WatchRulesetResponse]) error {
@@ -170,9 +170,9 @@ func (s *Service) WatchRuleset(ctx context.Context, req *connect.Request[roomv1.
 				return connect.NewError(connect.CodeUnauthenticated, auth.ErrUnauthenticated)
 			}
 		}
-		source := s.store.ActiveRulesetIfChanged(lastVersion)
+		source := s.store.WithContext(ctx).ActiveRulesetIfChanged(lastVersion)
 		if !proto.Equal(previous, principal.Guidance) {
-			source = s.store.ActiveRuleset()
+			source = s.store.WithContext(ctx).ActiveRuleset()
 		}
 		previous = principal.Guidance
 		ruleset := scopedRuleset(source, principal)
@@ -223,9 +223,9 @@ func (s *Service) evaluate(ctx context.Context, phase roomv1.AnalysisPhase, inpu
 		content = input.GetDiff()
 	}
 	report := s.analyze(ctx, phase, []byte(content), verified.GetChangedFiles(), verified.GetCwd())
-	ruleset := scopedRuleset(s.store.ActiveRuleset(), principal)
+	ruleset := scopedRuleset(s.store.WithContext(ctx).ActiveRuleset(), principal)
 	result := s.evaluationPolicy.Evaluate(ruleset, verified, report)
-	eventID, auditErr := s.store.AppendAudit(evaluationEvent(principal, phase, result))
+	eventID, auditErr := s.store.WithContext(ctx).AppendAudit(evaluationEvent(principal, result))
 	if auditErr != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("persist evaluation audit: %w", auditErr))
 	}
@@ -238,7 +238,7 @@ func (s *Service) EvaluateMcpInvocation(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	ruleset := scopedRuleset(s.store.ActiveRuleset(), principal)
+	ruleset := scopedRuleset(s.store.WithContext(ctx).ActiveRuleset(), principal)
 	invocation := authenticatedMCPInvocation(principal, req.Msg.GetInvocation())
 	decision := compliance.Evaluate(ruleset.GetMcpPolicy(), invocation)
 	event := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_MCP_INVOCATION, SubjectId: principal.ID, WorkspaceId: principal.Scope.WorkspaceID, Repository: principal.Scope.Repository, AgentType: principal.Scope.AgentID, RulesetId: ruleset.GetId(), RulesetVersion: ruleset.GetVersion(), RulesetHash: ruleset.GetHash(), McpInvocation: invocation, ReasonCode: decision.GetReasonCode()}
@@ -247,7 +247,7 @@ func (s *Service) EvaluateMcpInvocation(ctx context.Context, req *connect.Reques
 	} else {
 		event.Decision = roomv1.Decision_DECISION_ALLOW
 	}
-	eventID, auditErr := s.store.AppendAudit(event)
+	eventID, auditErr := s.store.WithContext(ctx).AppendAudit(event)
 	if auditErr != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("persist MCP audit: %w", auditErr))
 	}
@@ -264,7 +264,7 @@ func (s *Service) RecordMcpElicitation(ctx context.Context, req *connect.Request
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if receipt.GetPurpose() == roomv1.McpElicitationPurpose_MCP_ELICITATION_PURPOSE_EVALUATION_RESOLUTION {
-		evaluationAudit, lookupErr := s.store.AuditEvent(receipt.GetEvaluationAuditEventId())
+		evaluationAudit, lookupErr := s.store.WithContext(ctx).AuditEvent(receipt.GetEvaluationAuditEventId())
 		if lookupErr != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("load evaluation audit: %w", lookupErr))
 		}
@@ -277,7 +277,7 @@ func (s *Service) RecordMcpElicitation(ctx context.Context, req *connect.Request
 	}
 	if receipt.GetPurpose() == roomv1.McpElicitationPurpose_MCP_ELICITATION_PURPOSE_POLICY_CONTROL {
 		if !terminalMcpElicitationAction(receipt.GetAction()) {
-			candidate, lookupErr := s.store.PolicyCandidate(receipt.GetPolicyCandidateId())
+			candidate, lookupErr := s.store.WithContext(ctx).PolicyCandidate(receipt.GetPolicyCandidateId())
 			if lookupErr != nil {
 				return nil, connect.NewError(connect.CodeInternal, lookupErr)
 			}
@@ -298,7 +298,7 @@ func (s *Service) RecordMcpElicitation(ctx context.Context, req *connect.Request
 		}
 	}
 	if terminalMcpElicitationAction(receipt.GetAction()) {
-		offerAudit, lookupErr := s.store.AuditEvent(receipt.GetOfferAuditEventId())
+		offerAudit, lookupErr := s.store.WithContext(ctx).AuditEvent(receipt.GetOfferAuditEventId())
 		if lookupErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("load MCP elicitation offer audit: %w", lookupErr))
 		}
@@ -306,14 +306,14 @@ func (s *Service) RecordMcpElicitation(ctx context.Context, req *connect.Request
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("MCP elicitation receipt is not bound to its authenticated offer"))
 		}
 	}
-	receipt = proto.Clone(receipt).(*roomv1.McpElicitationReceipt)
+	receipt = proto.CloneOf(receipt)
 	receipt.OccurredAt = timestamppb.Now()
 	event := &roomv1.AuditEvent{
 		Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_MCP_ELICITATION, OccurredAt: timestamppb.Now(),
 		SubjectId: principal.ID, WorkspaceId: principal.Scope.WorkspaceID, Repository: principal.Scope.Repository, AgentType: principal.Scope.AgentID,
 		PolicyCandidateId: receipt.GetPolicyCandidateId(), EvidenceRecordId: receipt.GetId(), McpElicitation: receipt,
 	}
-	eventID, err := s.store.AppendAudit(event)
+	eventID, err := s.store.WithContext(ctx).AppendAudit(event)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("persist MCP elicitation audit: %w", err))
 	}
@@ -445,9 +445,9 @@ func (s *Service) ReportEvaluation(ctx context.Context, req *connect.Request[roo
 	}
 	result := req.Msg.GetResult()
 	if result == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("result is required"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("result is required"))
 	}
-	event, err := s.store.AuditEvent(result.GetAuditEventId())
+	event, err := s.store.WithContext(ctx).AuditEvent(result.GetAuditEventId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -457,16 +457,16 @@ func (s *Service) ReportEvaluation(ctx context.Context, req *connect.Request[roo
 		event.GetRulesetId() != result.GetRulesetId() || event.GetRulesetVersion() != result.GetRulesetVersion() ||
 		event.GetRulesetHash() != result.GetRulesetHash() || event.GetDecision() != result.GetDecision() ||
 		event.GetAnalysisStatus() != result.GetAnalysisStatus() {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("evaluation receipt does not match a server audit event"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("evaluation receipt does not match a server audit event"))
 	}
 	return connect.NewResponse(&roomv1.ReportEvaluationResponse{Accepted: true}), nil
 }
 
 func (s *Service) GetMcpPolicy(ctx context.Context, _ *connect.Request[roomv1.GetMcpPolicyRequest]) (*connect.Response[roomv1.GetMcpPolicyResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&roomv1.GetMcpPolicyResponse{Policy: s.store.MCPPolicy()}), nil
+	return connect.NewResponse(&roomv1.GetMcpPolicyResponse{Policy: s.store.WithContext(ctx).MCPPolicy()}), nil
 }
 
 func (s *Service) UpdateMcpPolicy(ctx context.Context, req *connect.Request[roomv1.UpdateMcpPolicyRequest]) (*connect.Response[roomv1.UpdateMcpPolicyResponse], error) {
@@ -475,7 +475,7 @@ func (s *Service) UpdateMcpPolicy(ctx context.Context, req *connect.Request[room
 		return nil, err
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_UPDATED, SubjectId: principal.ID}
-	policy, updateErr := s.store.UpdateMCPPolicyAudited(req.Msg.GetPolicy(), audit)
+	policy, updateErr := s.store.WithContext(ctx).UpdateMCPPolicyAudited(req.Msg.GetPolicy(), audit)
 	if updateErr != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, updateErr)
 	}
@@ -483,10 +483,10 @@ func (s *Service) UpdateMcpPolicy(ctx context.Context, req *connect.Request[room
 }
 
 func (s *Service) ListAuditEvents(ctx context.Context, req *connect.Request[roomv1.ListAuditEventsRequest]) (*connect.Response[roomv1.ListAuditEventsResponse], error) {
-	if err := requireRole(ctx, auth.RoleAdmin); err != nil {
+	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	events, err := s.store.ListAudit(req.Msg.GetLimit(), req.Msg.GetKind())
+	events, err := s.store.WithContext(ctx).ListAudit(req.Msg.GetLimit(), req.Msg.GetKind())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -504,7 +504,7 @@ func (s *Service) IngestReviewFinding(ctx context.Context, req *connect.Request[
 		audit.Repository = requested.GetSource().GetRepository()
 		audit.EvidenceRecordId = requested.GetId()
 	}
-	finding, err := s.store.UpsertReviewFindingAudited(requested, audit)
+	finding, err := s.store.WithContext(ctx).UpsertReviewFindingAudited(requested, audit)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -518,11 +518,11 @@ func (s *Service) RecordReviewOutcome(ctx context.Context, req *connect.Request[
 	}
 	outcome := req.Msg.GetOutcome()
 	if outcome != nil {
-		outcome = proto.Clone(outcome).(*roomv1.ReviewOutcome)
+		outcome = proto.CloneOf(outcome)
 		outcome.ActorId = principal.ID
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_REVIEW_OUTCOME_RECORDED, SubjectId: principal.ID, EvidenceRecordId: outcome.GetId()}
-	finding, err := s.store.AppendReviewOutcomeAudited(req.Msg.GetFindingId(), outcome, audit)
+	finding, err := s.store.WithContext(ctx).AppendReviewOutcomeAudited(req.Msg.GetFindingId(), outcome, audit)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -536,11 +536,11 @@ func (s *Service) AdjudicateReviewFinding(ctx context.Context, req *connect.Requ
 	}
 	adjudication := req.Msg.GetAdjudication()
 	if adjudication != nil {
-		adjudication = proto.Clone(adjudication).(*roomv1.ReviewAdjudication)
+		adjudication = proto.CloneOf(adjudication)
 		adjudication.AgentId = principal.ID
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_REVIEW_ADJUDICATED, SubjectId: principal.ID, EvidenceRecordId: adjudication.GetId()}
-	finding, err := s.store.AppendReviewAdjudicationAudited(req.Msg.GetFindingId(), adjudication, audit)
+	finding, err := s.store.WithContext(ctx).AppendReviewAdjudicationAudited(req.Msg.GetFindingId(), adjudication, audit)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -551,7 +551,7 @@ func (s *Service) ListReviewFindings(ctx context.Context, req *connect.Request[r
 	if _, err := principalForReview(ctx); err != nil {
 		return nil, err
 	}
-	findings, err := s.store.ListReviewFindings(req.Msg.GetRepository(), req.Msg.GetClaimKind(), req.Msg.GetLimit())
+	findings, err := s.store.WithContext(ctx).ListReviewFindings(req.Msg.GetRepository(), req.Msg.GetClaimKind(), req.Msg.GetLimit())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -563,7 +563,7 @@ func (s *Service) InferPolicyCandidates(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	findings, err := s.store.ListReviewFindings(req.Msg.GetRepository(), roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_UNSPECIFIED, 500)
+	findings, err := s.store.WithContext(ctx).ListReviewFindings(req.Msg.GetRepository(), roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_UNSPECIFIED, 500)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -573,7 +573,7 @@ func (s *Service) InferPolicyCandidates(ctx context.Context, req *connect.Reques
 	}
 	audits := make([]*roomv1.AuditEvent, 0, len(candidates))
 	for _, candidate := range candidates {
-		existing, lookupErr := s.store.PolicyCandidate(candidate.GetId())
+		existing, lookupErr := s.store.WithContext(ctx).PolicyCandidate(candidate.GetId())
 		if lookupErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, lookupErr)
 		}
@@ -589,7 +589,7 @@ func (s *Service) InferPolicyCandidates(ctx context.Context, req *connect.Reques
 		}
 		audits = append(audits, &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_INFERRED, SubjectId: principal.ID, Repository: req.Msg.GetRepository(), PolicyCandidateId: candidate.GetId()})
 	}
-	stored, err := s.store.UpsertPolicyCandidatesAudited(candidates, audits)
+	stored, err := s.store.WithContext(ctx).UpsertPolicyCandidatesAudited(candidates, audits)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -600,7 +600,7 @@ func (s *Service) ListPolicyCandidates(ctx context.Context, req *connect.Request
 	if _, err := principalForReview(ctx); err != nil {
 		return nil, err
 	}
-	candidates, err := s.store.ListPolicyCandidates(req.Msg.GetRolloutStage())
+	candidates, err := s.store.WithContext(ctx).ListPolicyCandidates(req.Msg.GetRolloutStage())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -612,18 +612,18 @@ func (s *Service) RunPolicyReplay(ctx context.Context, req *connect.Request[room
 	if err != nil {
 		return nil, err
 	}
-	candidate, err := s.store.PolicyCandidate(req.Msg.GetPolicyCandidateId())
+	candidate, err := s.store.WithContext(ctx).PolicyCandidate(req.Msg.GetPolicyCandidateId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if candidate == nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("policy candidate not found"))
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("policy candidate not found"))
 	}
 	repository, err := candidateRepository(candidate)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	findings, err := s.store.ListReviewFindings(repository, candidate.GetClaimKind(), 500)
+	findings, err := s.store.WithContext(ctx).ListReviewFindings(repository, candidate.GetClaimKind(), 500)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -632,7 +632,7 @@ func (s *Service) RunPolicyReplay(ctx context.Context, req *connect.Request[room
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_REPLAYED, SubjectId: principal.ID, PolicyCandidateId: candidate.GetId(), EvidenceRecordId: replay.GetId()}
-	if err := s.store.SavePolicyReplayAudited(replay, audit); err != nil {
+	if err := s.store.WithContext(ctx).SavePolicyReplayAudited(replay, audit); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&roomv1.RunPolicyReplayResponse{Replay: replay}), nil
@@ -643,17 +643,17 @@ func (s *Service) TransitionPolicyCandidate(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, err
 	}
-	candidate, err := s.store.PolicyCandidate(req.Msg.GetPolicyCandidateId())
+	candidate, err := s.store.WithContext(ctx).PolicyCandidate(req.Msg.GetPolicyCandidateId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if candidate == nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("policy candidate not found"))
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("policy candidate not found"))
 	}
 	if req.Msg.GetExpectedUpdatedAt() == nil || !proto.Equal(req.Msg.GetExpectedUpdatedAt(), candidate.GetUpdatedAt()) {
-		return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("policy candidate changed; refresh before transitioning"))
+		return nil, connect.NewError(connect.CodeAborted, errors.New("policy candidate changed; refresh before transitioning"))
 	}
-	replays, err := s.store.ListPolicyReplays(candidate.GetId(), 1)
+	replays, err := s.store.WithContext(ctx).ListPolicyReplays(candidate.GetId(), 1)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -666,7 +666,7 @@ func (s *Service) TransitionPolicyCandidate(ctx context.Context, req *connect.Re
 	}
 	candidate.RolloutStage = req.Msg.GetTargetStage()
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_TRANSITIONED, SubjectId: principal.ID, PolicyCandidateId: candidate.GetId()}
-	candidate, _, err = s.store.ApplyPolicyCandidate(candidate, req.Msg.GetExpectedUpdatedAt(), nil, audit)
+	candidate, _, err = s.store.WithContext(ctx).ApplyPolicyCandidate(candidate, req.Msg.GetExpectedUpdatedAt(), nil, audit)
 	if err != nil {
 		if errors.Is(err, store.ErrPolicyCandidateConflict) {
 			return nil, connect.NewError(connect.CodeAborted, err)
@@ -681,17 +681,17 @@ func (s *Service) TunePolicyCandidate(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	candidate, err := s.store.PolicyCandidate(req.Msg.GetPolicyCandidateId())
+	candidate, err := s.store.WithContext(ctx).PolicyCandidate(req.Msg.GetPolicyCandidateId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if candidate == nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("policy candidate not found"))
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("policy candidate not found"))
 	}
 	if req.Msg.GetExpectedUpdatedAt() == nil || !proto.Equal(req.Msg.GetExpectedUpdatedAt(), candidate.GetUpdatedAt()) {
-		return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("policy candidate changed; refresh before tuning"))
+		return nil, connect.NewError(connect.CodeAborted, errors.New("policy candidate changed; refresh before tuning"))
 	}
-	replays, err := s.store.ListPolicyReplays(candidate.GetId(), 50)
+	replays, err := s.store.WithContext(ctx).ListPolicyReplays(candidate.GetId(), 50)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -702,14 +702,14 @@ func (s *Service) TunePolicyCandidate(ctx context.Context, req *connect.Request[
 	if decision.GetAction() == roomv1.TuningActionKind_TUNING_ACTION_KIND_ROLLBACK {
 		// Autonomous tuning may recommend an emergency rollback, but only the
 		// credential-gated transition path can apply it.
-		tuned = proto.Clone(candidate).(*roomv1.PolicyCandidate)
+		tuned = proto.CloneOf(candidate)
 	} else {
 		for _, trigger := range tuned.GetProposedRule().GetTriggers() {
 			trigger.MinimumConfidenceBasisPoints = tuned.GetMinimumConfidenceBasisPoints()
 		}
 	}
 	audit := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_POLICY_TUNED, SubjectId: principal.ID, PolicyCandidateId: candidate.GetId(), EvidenceRecordId: decision.GetId()}
-	tuned, _, err = s.store.ApplyPolicyCandidate(tuned, req.Msg.GetExpectedUpdatedAt(), decision, audit)
+	tuned, _, err = s.store.WithContext(ctx).ApplyPolicyCandidate(tuned, req.Msg.GetExpectedUpdatedAt(), decision, audit)
 	if err != nil {
 		if errors.Is(err, store.ErrPolicyCandidateConflict) {
 			return nil, connect.NewError(connect.CodeAborted, err)
@@ -723,7 +723,7 @@ func validateRolloutTransition(candidate *roomv1.PolicyCandidate, target roomv1.
 	current := candidate.GetRolloutStage()
 	if target == roomv1.RolloutStage_ROLLOUT_STAGE_PAUSED || target == roomv1.RolloutStage_ROLLOUT_STAGE_ROLLED_BACK {
 		if !humanAuthorized {
-			return fmt.Errorf("a human-operator credential and explicit confirmation are required for emergency controls")
+			return errors.New("a human-operator credential and explicit confirmation are required for emergency controls")
 		}
 		return nil
 	}
@@ -736,24 +736,24 @@ func validateRolloutTransition(candidate *roomv1.PolicyCandidate, target roomv1.
 		return fmt.Errorf("invalid rollout transition from %s to %s", current, target)
 	}
 	if replay == nil || replay.GetPolicyCandidateId() != candidate.GetId() || replay.GetMetrics().GetAcceptedCount() == 0 {
-		return fmt.Errorf("a successful replay with accepted evidence is required before promotion")
+		return errors.New("a successful replay with accepted evidence is required before promotion")
 	}
 	candidateDigest, err := intelligence.CandidateDigest(candidate)
 	if err != nil {
 		return fmt.Errorf("digest policy candidate: %w", err)
 	}
 	if !bytes.Equal(replay.GetPolicyCandidateSha256(), candidateDigest) {
-		return fmt.Errorf("replay evidence is stale; rerun replay for this policy candidate revision")
+		return errors.New("replay evidence is stale; rerun replay for this policy candidate revision")
 	}
 	metrics := replay.GetMetrics()
 	if target == roomv1.RolloutStage_ROLLOUT_STAGE_WARN && (metrics.GetPrecisionBasisPoints() < 8000 || metrics.GetRecallBasisPoints() < 5000) {
-		return fmt.Errorf("warn rollout requires at least 80%% precision and 50%% recall")
+		return errors.New("warn rollout requires at least 80%% precision and 50%% recall")
 	}
 	if target == roomv1.RolloutStage_ROLLOUT_STAGE_BLOCK && (metrics.GetPrecisionBasisPoints() < 9500 || metrics.GetRecallBasisPoints() < 8000 || metrics.GetFalsePositiveCount() != 0) {
-		return fmt.Errorf("block rollout requires at least 95%% precision, 80%% recall, and zero false positives")
+		return errors.New("block rollout requires at least 95%% precision, 80%% recall, and zero false positives")
 	}
 	if target == roomv1.RolloutStage_ROLLOUT_STAGE_BLOCK && !humanAuthorized {
-		return fmt.Errorf("a human-operator credential and explicit confirmation are required for blocking policies")
+		return errors.New("a human-operator credential and explicit confirmation are required for blocking policies")
 	}
 	return nil
 }
@@ -761,7 +761,7 @@ func validateRolloutTransition(candidate *roomv1.PolicyCandidate, target roomv1.
 func candidateRepository(candidate *roomv1.PolicyCandidate) (string, error) {
 	repositories := candidate.GetProposedRule().GetScope().GetRepositories()
 	if len(repositories) != 1 || repositories[0] == "" {
-		return "", fmt.Errorf("policy candidate must have exactly one typed repository scope")
+		return "", errors.New("policy candidate must have exactly one typed repository scope")
 	}
 	return repositories[0], nil
 }
@@ -780,13 +780,13 @@ func principalForRole(ctx context.Context, role auth.Role) (auth.Principal, erro
 		return auth.Principal{}, connect.NewError(connect.CodeUnauthenticated, auth.ErrUnauthenticated)
 	}
 	if principal.Role != role {
-		return auth.Principal{}, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("permission denied"))
+		return auth.Principal{}, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
 	return principal, nil
 }
 
-func requireRole(ctx context.Context, role auth.Role) error {
-	_, err := principalForRole(ctx, role)
+func requireAdmin(ctx context.Context) error {
+	_, err := principalForRole(ctx, auth.RoleAdmin)
 	return err
 }
 
@@ -796,7 +796,7 @@ func principalForReview(ctx context.Context) (auth.Principal, error) {
 		return auth.Principal{}, connect.NewError(connect.CodeUnauthenticated, auth.ErrUnauthenticated)
 	}
 	if principal.Role != auth.RoleAdmin && principal.Role != auth.RoleReviewer {
-		return auth.Principal{}, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("permission denied"))
+		return auth.Principal{}, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
 	return principal, nil
 }
@@ -807,7 +807,7 @@ func principalForHumanAdmin(ctx context.Context) (auth.Principal, error) {
 		return auth.Principal{}, err
 	}
 	if !principal.HumanOperator {
-		return auth.Principal{}, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("human-operator credential required"))
+		return auth.Principal{}, connect.NewError(connect.CodePermissionDenied, errors.New("human-operator credential required"))
 	}
 	return principal, nil
 }
@@ -827,7 +827,7 @@ func authorizedContext(principal auth.Principal, supplied *roomv1.EvaluationCont
 func authenticatedMCPInvocation(principal auth.Principal, supplied *roomv1.McpInvocation) *roomv1.McpInvocation {
 	invocation := &roomv1.McpInvocation{}
 	if supplied != nil {
-		invocation = proto.Clone(supplied).(*roomv1.McpInvocation)
+		invocation = proto.CloneOf(supplied)
 	}
 	switch {
 	case principal.Scope.MCPProxy:
@@ -857,7 +857,7 @@ func scopedRuleset(source *roomv1.RulesetVersion, principal auth.Principal) *roo
 	if source == nil {
 		return nil
 	}
-	view := proto.Clone(source).(*roomv1.RulesetVersion)
+	view := proto.CloneOf(source)
 	view.SourceHash = source.GetHash()
 	view.ManagedGuidance = principal.Guidance
 	view.AuthorizedScope = &roomv1.AuthorizationScope{CredentialId: principal.ID, SubjectId: principal.ID, WorkspaceId: principal.Scope.WorkspaceID, Repository: principal.Scope.Repository, AgentType: principal.Scope.AgentID}
@@ -876,7 +876,7 @@ func scopedRuleset(source *roomv1.RulesetVersion, principal auth.Principal) *roo
 	return view
 }
 
-func evaluationEvent(principal auth.Principal, phase roomv1.AnalysisPhase, result *roomv1.EvaluationResult) *roomv1.AuditEvent {
+func evaluationEvent(principal auth.Principal, result *roomv1.EvaluationResult) *roomv1.AuditEvent {
 	event := &roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_EVALUATION, OccurredAt: timestamppb.Now(), SubjectId: principal.ID, WorkspaceId: principal.Scope.WorkspaceID, Repository: principal.Scope.Repository, AgentType: principal.Scope.AgentID, RulesetId: result.GetRulesetId(), RulesetVersion: result.GetRulesetVersion(), RulesetHash: result.GetRulesetHash(), Decision: result.GetDecision(), HighestSeverity: result.GetHighestSeverity(), AnalysisStatus: result.GetAnalysisStatus(), EvaluationId: result.GetEvaluationId(), McpElicitationEligible: mcpElicitationEligible(result)}
 	for _, match := range result.GetMatches() {
 		event.MatchedRuleIds = append(event.MatchedRuleIds, match.GetRuleId())

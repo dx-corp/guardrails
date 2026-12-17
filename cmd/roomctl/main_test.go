@@ -61,7 +61,7 @@ func captureJSON(t *testing.T, run func() error) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer read.Close()
+	defer func() { _ = read.Close() }()
 	var output map[string]any
 	if err := json.NewDecoder(read).Decode(&output); err != nil {
 		t.Fatal(err)

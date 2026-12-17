@@ -16,76 +16,81 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+func run() error {
 	cfg := config.Load()
 	if err := cfg.ValidateServer(); err != nil {
-		log.Fatalf("invalid configuration: %v", err)
+		return fmt.Errorf("invalid configuration: %w", err)
 	}
 	if err := cfg.ValidateAnalyzer(); err != nil {
-		log.Fatalf("invalid analyzer configuration: %v", err)
+		return fmt.Errorf("invalid analyzer configuration: %w", err)
 	}
 	if err := cfg.ValidateDaemon(); err != nil {
-		log.Fatalf("invalid daemon configuration: %v", err)
+		return fmt.Errorf("invalid daemon configuration: %w", err)
 	}
 	var platform *auth.Deixic
 	if cfg.Deixic {
 		var err error
 		platform, err = auth.NewDeixic(cfg.CredentialFile)
 		if err != nil {
-			log.Fatalf("load Deixic bindings: %v", err)
+			return fmt.Errorf("load Deixic bindings: %w", err)
 		}
 		cfg.DataFile = platform.StorePath(cfg.DataFile)
 	}
 	ruleStore, err := store.Open(cfg.DataFile)
 	if err != nil {
-		log.Fatalf("open store: %v", err)
+		return fmt.Errorf("open store: %w", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	appOptions := []app.Option{app.WithAuditOnly(cfg.AuditOnly)}
 	if cfg.AnalyzerExecutable != "" {
 		coveredSignals, parseErr := parseSignals(cfg.AnalyzerSignals)
 		if parseErr != nil {
-			log.Fatalf("configure analyzer coverage: %v", parseErr)
+			return fmt.Errorf("configure analyzer coverage: %w", parseErr)
 		}
 		var analyzerConfig []byte
 		if cfg.AnalyzerConfigFile != "" {
 			analyzerConfig, err = os.ReadFile(cfg.AnalyzerConfigFile)
 			if err != nil {
-				log.Fatalf("read analyzer config: %v", err)
+				return fmt.Errorf("read analyzer config: %w", err)
 			}
 		}
 		var analyzerTool []byte
 		if cfg.AnalyzerToolFile != "" {
 			analyzerTool, err = os.ReadFile(cfg.AnalyzerToolFile)
 			if err != nil {
-				log.Fatalf("read analyzer tool: %v", err)
+				return fmt.Errorf("read analyzer tool: %w", err)
 			}
 		}
 		provider, buildErr := analyzer.NewExternal(analyzer.Config{
 			ID: cfg.AnalyzerID, Version: cfg.AnalyzerVersion, Executable: cfg.AnalyzerExecutable,
 			Args: cfg.AnalyzerArgs, Config: analyzerConfig, Tool: analyzerTool, CoveredSignals: coveredSignals, Timeout: cfg.AnalyzerTimeout,
 		})
-		analyzerTool = nil // the digest is bound; the binary bytes stay out of resident memory
 		if buildErr != nil {
-			log.Fatalf("configure analyzer: %v", buildErr)
+			return fmt.Errorf("configure analyzer: %w", buildErr)
 		}
 		appOptions = append(appOptions, app.WithAnalyzer(provider))
 	}
 	svc := app.New(ruleStore, appOptions...)
 	serverOptions := []server.Option{server.WithMaxBodyBytes(cfg.MaxBodyBytes)}
-	if cfg.AuthDisabled {
+	switch {
+	case cfg.AuthDisabled:
 		serverOptions = append(serverOptions, server.WithLocalAuth())
-	} else if platform != nil {
+	case platform != nil:
 		serverOptions = append(serverOptions, server.WithAuthenticator(platform))
-	} else {
+	default:
 		authenticator, loadErr := auth.NewFileAuthenticator(cfg.CredentialFile)
 		if loadErr != nil {
-			log.Fatalf("load credential registry: %v", loadErr)
+			return fmt.Errorf("load credential registry: %w", loadErr)
 		}
 		serverOptions = append(serverOptions, server.WithAuthenticator(authenticator))
 	}
 	httpServer := &http.Server{
 		Addr: cfg.Addr, Handler: server.New(svc, serverOptions...),
-		ReadTimeout: cfg.ReadTimeout, WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout,
+		ReadHeaderTimeout: cfg.ReadTimeout, ReadTimeout: cfg.ReadTimeout, WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout,
 	}
 	log.Printf("roomd listening on %s", cfg.Addr)
 	if cfg.TLSCertFile != "" {
@@ -93,9 +98,7 @@ func main() {
 	} else {
 		err = httpServer.ListenAndServe()
 	}
-	if err != nil {
-		log.Fatal(err)
-	}
+	return err
 }
 
 func parseSignals(names []string) ([]roomv1.SignalKind, error) {

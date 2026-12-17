@@ -38,7 +38,7 @@ func main() {
 		handler = roommcp.NewAuthenticatedHandlerWithControlPlaneURLAndTimeout(cfg.ServerURL, cfg.ControlPlaneURL, authenticator, cfg.ClientTimeout)
 	}
 	mux.Handle("/mcp", handler)
-	httpServer := &http.Server{Addr: cfg.MCPAddr, Handler: mux, ReadTimeout: cfg.ReadTimeout, WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout}
+	httpServer := &http.Server{Addr: cfg.MCPAddr, Handler: mux, ReadHeaderTimeout: cfg.ReadTimeout, ReadTimeout: cfg.ReadTimeout, WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout}
 	log.Printf("room-mcp listening on %s and forwarding to %s", cfg.MCPAddr, cfg.ServerURL)
 	if cfg.TLSCertFile != "" {
 		err := httpServer.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile)

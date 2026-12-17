@@ -31,7 +31,7 @@ func Bundle(root string) ([]byte, error) {
 		}
 		if path == root {
 			if entry.Type()&os.ModeSymlink != 0 || !entry.IsDir() {
-				return fmt.Errorf("fragment root is not a directory")
+				return errors.New("fragment root is not a directory")
 			}
 			return nil
 		}
@@ -214,7 +214,7 @@ func WriteFile(path string, data []byte) error {
 		return err
 	}
 	name := temporary.Name()
-	defer os.Remove(name)
+	defer func() { _ = os.Remove(name) }()
 	if _, err = temporary.Write(data); err == nil {
 		err = temporary.Chmod(0o644)
 	}

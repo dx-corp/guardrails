@@ -111,7 +111,7 @@ func TestInferCandidateIdentityIsStableForIdenticalContentAndRevisedForChangedEv
 	if first[0].GetId() != second[0].GetId() || first[0].GetProposedRule().GetId() != second[0].GetProposedRule().GetId() {
 		t.Fatalf("unstable candidate identity: %q/%q vs %q/%q", first[0].GetId(), first[0].GetProposedRule().GetId(), second[0].GetId(), second[0].GetProposedRule().GetId())
 	}
-	revisedFinding := proto.Clone(f).(*roomv1.ReviewFinding)
+	revisedFinding := proto.CloneOf(f)
 	revisedFinding.RequiredEvidence = []string{"contract test", "negative contract test"}
 	revised, err := Infer([]*roomv1.ReviewFinding{revisedFinding}, 1, "first-actor")
 	if err != nil {

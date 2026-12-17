@@ -426,7 +426,7 @@ func writeError(w http.ResponseWriter, err error) {
 var errBodyTooLarge = errors.New("request body too large")
 
 func readProtoJSON(w http.ResponseWriter, r *http.Request, value proto.Message, limit int64) error {
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -443,7 +443,7 @@ func readProtoJSON(w http.ResponseWriter, r *http.Request, value proto.Message, 
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, value any, limit int64) error {
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()

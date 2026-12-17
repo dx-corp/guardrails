@@ -23,7 +23,7 @@ func TestAgentIdentityOverridesForgedEvaluationScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	provider := newCompleteAnalyzer()
 	service := New(database, WithAnalyzer(provider))
 	principal := auth.Principal{ID: "agent-token", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "trusted-workspace", Repository: "trusted-repo", AgentID: "codex-1"}}
@@ -64,7 +64,7 @@ func TestRecordMcpElicitationBindsAuditToAuthenticatedAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	service := New(database)
 	principal := auth.Principal{ID: "trusted-agent", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "trusted-workspace", Repository: "trusted-repo", AgentID: "codex-1"}}
 	ctx := auth.WithPrincipal(context.Background(), principal)
@@ -82,13 +82,13 @@ func TestRecordMcpElicitationBindsAuditToAuthenticatedAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("record elicitation offer: %v", err)
 	}
-	final := proto.Clone(receipt).(*roomv1.McpElicitationReceipt)
+	final := proto.CloneOf(receipt)
 	final.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_ACCEPT
 	final.Resolution = roomv1.McpResolutionAction_MCP_RESOLUTION_ACTION_RUN_REQUIRED_CHECKS
 	if _, err := service.RecordMcpElicitation(ctx, connect.NewRequest(&roomv1.RecordMcpElicitationRequest{Receipt: final})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("terminal receipt without offer code = %s, want invalid argument", connect.CodeOf(err))
 	}
-	forged := proto.Clone(final).(*roomv1.McpElicitationReceipt)
+	forged := proto.CloneOf(final)
 	forged.OfferAuditEventId = evaluationAuditID
 	if _, err := service.RecordMcpElicitation(ctx, connect.NewRequest(&roomv1.RecordMcpElicitationRequest{Receipt: forged})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("terminal receipt with forged offer code = %s, want permission denied", connect.CodeOf(err))
@@ -116,7 +116,7 @@ func TestRecordMcpElicitationRequiresServerProvenEvaluationEligibility(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	service := New(database)
 	principal := auth.Principal{ID: "agent", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "workspace", Repository: "repo", AgentID: "codex"}}
 	ctx := auth.WithPrincipal(context.Background(), principal)
@@ -131,7 +131,7 @@ func TestRecordMcpElicitationRequiresServerProvenEvaluationEligibility(t *testin
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			event := evaluationEvent(principal, roomv1.AnalysisPhase_ANALYSIS_PHASE_PLAN, test.result)
+			event := evaluationEvent(principal, test.result)
 			auditID, err := database.AppendAudit(event)
 			if err != nil {
 				t.Fatal(err)
@@ -160,7 +160,7 @@ func TestRecordMcpElicitationRejectsEvaluationFromAnotherAgentScope(t *testing.T
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	evaluationAuditID, err := database.AppendAudit(&roomv1.AuditEvent{Kind: roomv1.AuditEventKind_AUDIT_EVENT_KIND_EVALUATION, SubjectId: "other-agent", WorkspaceId: "workspace", Repository: "repo", AgentType: "codex-2", EvaluationId: "evaluation-1"})
 	if err != nil {
 		t.Fatalf("append evaluation audit: %v", err)
@@ -179,7 +179,7 @@ func TestRecordMcpPolicyControlElicitationRequiresCurrentScopedCandidate(t *test
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	now := timestamppb.Now()
 	candidate := &roomv1.PolicyCandidate{Id: "candidate-1", ClaimKind: roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_STATE_TRANSITION, ArtifactKind: roomv1.PolicyArtifactKind_POLICY_ARTIFACT_KIND_DETERMINISTIC_CHECK, ProposedRule: &roomv1.Rule{Id: "rule-1", Title: "Typed transition", Severity: roomv1.Severity_SEVERITY_HIGH, Scope: &roomv1.RuleScope{Repositories: []string{"repo"}}, RequiredEvidence: []string{"receipt"}, Remediation: []string{"persist"}, Owner: "reviewer", Triggers: []*roomv1.SignalSelector{{Signal: roomv1.SignalKind_SIGNAL_KIND_REVIEW_STATE_TRANSITION, Phases: []roomv1.AnalysisPhase{roomv1.AnalysisPhase_ANALYSIS_PHASE_PLAN}, MinimumConfidenceBasisPoints: 9000}}, RequiredCoverage: []roomv1.SignalKind{roomv1.SignalKind_SIGNAL_KIND_REVIEW_STATE_TRANSITION}, CreatedAt: now, UpdatedAt: now}, SourceFindingIds: []string{"finding-1"}, Metrics: &roomv1.PolicyMetrics{SupportCount: 1}, RolloutStage: roomv1.RolloutStage_ROLLOUT_STAGE_DRAFT, MinimumConfidenceBasisPoints: 9000, CreatedBy: "reviewer", CreatedAt: now, UpdatedAt: now}
 	stored, err := database.UpsertPolicyCandidate(candidate)
@@ -199,7 +199,7 @@ func TestRecordMcpPolicyControlElicitationRequiresCurrentScopedCandidate(t *test
 		t.Fatalf("record auth-disabled cross-repository handoff: response %+v, err %v", localResponse, err)
 	}
 	principal.Scope.Repository = "repo"
-	stale := proto.Clone(receipt).(*roomv1.McpElicitationReceipt)
+	stale := proto.CloneOf(receipt)
 	stale.ExpectedCandidateUpdatedAt = timestamppb.New(stored.GetUpdatedAt().AsTime().Add(-time.Second))
 	_, err = service.RecordMcpElicitation(auth.WithPrincipal(context.Background(), principal), connect.NewRequest(&roomv1.RecordMcpElicitationRequest{Receipt: stale}))
 	if connect.CodeOf(err) != connect.CodeAborted {
@@ -209,7 +209,7 @@ func TestRecordMcpPolicyControlElicitationRequiresCurrentScopedCandidate(t *test
 	if err != nil || response.Msg.GetAuditEventId() == "" {
 		t.Fatalf("record current policy handoff: response %+v, err %v", response, err)
 	}
-	updated := proto.Clone(stored).(*roomv1.PolicyCandidate)
+	updated := proto.CloneOf(stored)
 	updated.UpdatedAt = nil
 	updated.MinimumConfidenceBasisPoints = 8500
 	for _, trigger := range updated.GetProposedRule().GetTriggers() {
@@ -218,7 +218,7 @@ func TestRecordMcpPolicyControlElicitationRequiresCurrentScopedCandidate(t *test
 	if _, err := database.UpsertPolicyCandidate(updated); err != nil {
 		t.Fatalf("update candidate after offer: %v", err)
 	}
-	final := proto.Clone(receipt).(*roomv1.McpElicitationReceipt)
+	final := proto.CloneOf(receipt)
 	final.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_ACCEPT
 	final.OfferAuditEventId = response.Msg.GetAuditEventId()
 	finalResponse, err := service.RecordMcpElicitation(auth.WithPrincipal(context.Background(), principal), connect.NewRequest(&roomv1.RecordMcpElicitationRequest{Receipt: final}))
@@ -229,7 +229,7 @@ func TestRecordMcpPolicyControlElicitationRequiresCurrentScopedCandidate(t *test
 	if err != nil || finalAudit.GetMcpElicitation().GetOfferAuditEventId() != response.Msg.GetAuditEventId() {
 		t.Fatalf("final audit offer binding = %+v, err %v", finalAudit.GetMcpElicitation(), err)
 	}
-	forged := proto.Clone(final).(*roomv1.McpElicitationReceipt)
+	forged := proto.CloneOf(final)
 	forged.ExpectedCandidateUpdatedAt = timestamppb.New(final.GetExpectedCandidateUpdatedAt().AsTime().Add(time.Nanosecond))
 	if _, err := service.RecordMcpElicitation(auth.WithPrincipal(context.Background(), principal), connect.NewRequest(&roomv1.RecordMcpElicitationRequest{Receipt: forged})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("forged offer binding code = %s, want permission denied", connect.CodeOf(err))
@@ -274,12 +274,12 @@ func TestValidateMcpElicitationReceiptEnforcesClosedResolutionContract(t *testin
 	if err := validateMcpElicitationReceipt(valid); err != nil {
 		t.Fatalf("valid accepted evaluation resolution rejected: %v", err)
 	}
-	unknown := proto.Clone(valid).(*roomv1.McpElicitationReceipt)
+	unknown := proto.CloneOf(valid)
 	unknown.Resolution = roomv1.McpResolutionAction(999)
 	if err := validateMcpElicitationReceipt(unknown); err == nil {
 		t.Fatal("unknown numeric resolution was accepted")
 	}
-	nonAccept := proto.Clone(valid).(*roomv1.McpElicitationReceipt)
+	nonAccept := proto.CloneOf(valid)
 	nonAccept.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_DECLINE
 	if err := validateMcpElicitationReceipt(nonAccept); err == nil {
 		t.Fatal("resolution on declined receipt was accepted")
@@ -299,7 +299,7 @@ func TestAdminRPCRejectsAgentRole(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	service := New(database)
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{ID: "agent", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "w", Repository: "r", AgentID: "a"}})
 	if _, err := service.ListRules(ctx, connect.NewRequest(&roomv1.ListRulesRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -312,7 +312,7 @@ func TestReviewerCannotBypassHumanPolicyPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	service := New(database)
 	reviewer := auth.WithPrincipal(context.Background(), auth.Principal{ID: "review-bot", Role: auth.RoleReviewer})
 	if _, err := service.IngestReviewFinding(reviewer, connect.NewRequest(&roomv1.IngestReviewFindingRequest{Finding: &roomv1.ReviewFinding{Id: "f", Source: &roomv1.ReviewSource{Repository: "evalops/room"}, ClaimKind: roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_PROTOCOL_CONTRACT, Severity: roomv1.Severity_SEVERITY_HIGH}})); err != nil {
@@ -390,7 +390,7 @@ func TestReportEvaluationOnlyAcknowledgesServerMintedReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	service := New(database, WithAnalyzer(newCompleteAnalyzer()))
 	principal := auth.Principal{ID: "agent", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "w", Repository: "r", AgentID: "a"}}
 	ctx := auth.WithPrincipal(context.Background(), principal)
@@ -413,7 +413,7 @@ func TestServiceBuildsEvaluationPolicyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	provider := newCompleteAnalyzer()
 	service := New(database, WithAnalyzer(provider))
 	principal := auth.Principal{ID: "agent", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "w", Repository: "r", AgentID: "a"}}
@@ -474,7 +474,7 @@ func TestMCPInvocationTrustComesFromCredential(t *testing.T) {
 			if err != nil {
 				t.Fatalf("open store: %v", err)
 			}
-			defer database.Close()
+			defer func() { _ = database.Close() }()
 			if _, err := database.UpdateMCPPolicy(tt.policy); err != nil {
 				t.Fatalf("update policy: %v", err)
 			}
@@ -500,7 +500,7 @@ func TestForgedChangedFilesCannotBypassPathScopedRule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	provider := newPathSignalAnalyzer()
 	service := New(database, WithAnalyzer(provider))
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{ID: "agent", Role: auth.RoleAgent, Scope: auth.Scope{WorkspaceID: "w", Repository: "r", AgentID: "a"}})
@@ -531,7 +531,7 @@ func TestAgentEvaluationUsesTrustedAnalyzerClassification(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	for _, rule := range database.ListRules(true) {
 		if _, err := database.DeleteRule(rule.GetId()); err != nil {
 			t.Fatalf("delete default rule %q: %v", rule.GetId(), err)
@@ -579,7 +579,7 @@ func TestPreviewRulesetUsesExplicitEvaluationPhase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 	provider := newCompleteAnalyzer()
 	service := New(database, WithAnalyzer(provider))
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{ID: "admin", Role: auth.RoleAdmin})

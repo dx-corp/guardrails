@@ -49,7 +49,7 @@ func TestAuthenticatedHandlerRejectsSessionReuseAcrossPrincipals(t *testing.T) {
 
 	initialize := []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
 	response := mcpRequest(t, server.URL, "token-a", "", initialize)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
 		t.Fatalf("initialize status = %d: %s", response.StatusCode, body)
@@ -61,7 +61,7 @@ func TestAuthenticatedHandlerRejectsSessionReuseAcrossPrincipals(t *testing.T) {
 
 	call := []byte(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"room_get_rules","arguments":{}}}`)
 	hijack := mcpRequest(t, server.URL, "token-b", sessionID, call)
-	defer hijack.Body.Close()
+	defer func() { _ = hijack.Body.Close() }()
 	if hijack.StatusCode != http.StatusForbidden {
 		body, _ := io.ReadAll(hijack.Body)
 		t.Fatalf("cross-principal reuse status = %d, want %d: %s", hijack.StatusCode, http.StatusForbidden, body)
@@ -172,7 +172,7 @@ func (f authenticatorFunc) Authenticate(token string) (roomauth.Principal, error
 
 func mcpRequest(t *testing.T, endpoint, token, sessionID string, body []byte) *http.Response {
 	t.Helper()
-	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestAnalyzePlanFlagsUnsafePlanThroughMCP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect mcp client: %v", err)
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil {
@@ -278,7 +278,7 @@ func TestAnalyzePlanElicitsTypedResolutionAndAuditsAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
 	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
 	defer roomServer.Close()
@@ -297,7 +297,7 @@ func TestAnalyzePlanElicitsTypedResolutionAndAuditsAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect MCP client: %v", err)
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
 	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
 	if err != nil {
@@ -306,7 +306,10 @@ func TestAnalyzePlanElicitsTypedResolutionAndAuditsAcceptance(t *testing.T) {
 	if elicited == nil || elicited.Mode != "form" || elicited.RequestedSchema == nil {
 		t.Fatalf("elicitation = %+v, want typed form", elicited)
 	}
-	data, _ := json.Marshal(result.StructuredContent)
+	data, err := json.Marshal(result.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var output toolOutput
 	if err := json.Unmarshal(data, &output); err != nil {
 		t.Fatalf("decode tool output: %v", err)
@@ -329,7 +332,7 @@ func TestNativeServerFactoryForwardsTypedElicitation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
 	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
 	defer roomServer.Close()
@@ -353,7 +356,7 @@ func TestNativeServerFactoryForwardsTypedElicitation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil || len(tools.Tools) != 4 {
 		t.Fatalf("native tools = %d, err = %v", len(tools.Tools), err)
@@ -377,7 +380,7 @@ func TestAnalyzePlanReturnsAuditedUnsupportedFallbackWithoutClientCapability(t *
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
 	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
 	defer roomServer.Close()
@@ -388,12 +391,15 @@ func TestAnalyzePlanReturnsAuditedUnsupportedFallbackWithoutClientCapability(t *
 	if err != nil {
 		t.Fatalf("connect MCP client: %v", err)
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
 	if err != nil {
 		t.Fatalf("call room_analyze_plan: %v", err)
 	}
-	data, _ := json.Marshal(result.StructuredContent)
+	data, err := json.Marshal(result.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var output toolOutput
 	if err := json.Unmarshal(data, &output); err != nil {
 		t.Fatalf("decode tool output: %v", err)
@@ -409,7 +415,7 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	now := timestamppb.Now()
 	candidate := &roomv1.PolicyCandidate{Id: "candidate-1", ClaimKind: roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_STATE_TRANSITION, ArtifactKind: roomv1.PolicyArtifactKind_POLICY_ARTIFACT_KIND_DETERMINISTIC_CHECK, ProposedRule: &roomv1.Rule{Id: "rule-1", Title: "Typed transition", Severity: roomv1.Severity_SEVERITY_HIGH, Enabled: false, Scope: &roomv1.RuleScope{Repositories: []string{"local"}}, RequiredEvidence: []string{"receipt"}, Remediation: []string{"persist atomically"}, Owner: "reviewer", Triggers: []*roomv1.SignalSelector{{Signal: roomv1.SignalKind_SIGNAL_KIND_REVIEW_STATE_TRANSITION, Phases: []roomv1.AnalysisPhase{roomv1.AnalysisPhase_ANALYSIS_PHASE_PLAN}, MinimumConfidenceBasisPoints: 9000}}, RequiredCoverage: []roomv1.SignalKind{roomv1.SignalKind_SIGNAL_KIND_REVIEW_STATE_TRANSITION}, CreatedAt: now, UpdatedAt: now}, SourceFindingIds: []string{"finding-1"}, Metrics: &roomv1.PolicyMetrics{SupportCount: 1}, RolloutStage: roomv1.RolloutStage_ROLLOUT_STAGE_DRAFT, MinimumConfidenceBasisPoints: 9000, CreatedBy: "reviewer", CreatedAt: now, UpdatedAt: now}
 	if _, err := ruleStore.UpsertPolicyCandidate(candidate); err != nil {
@@ -443,7 +449,7 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect MCP client: %v", err)
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 	expectedUpdatedAt := candidate.GetUpdatedAt().AsTime().Format(time.RFC3339Nano)
 	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_open_policy_control", Arguments: map[string]any{"candidate_id": candidate.GetId(), "target_rollout_stage": "block", "expected_updated_at": expectedUpdatedAt}})
 	if err != nil {
@@ -466,7 +472,10 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 	if got := fragment.Get("expected_candidate_updated_at"); got != expectedUpdatedAt {
 		t.Fatalf("handoff expected_candidate_updated_at = %q, want audited revision %q", got, expectedUpdatedAt)
 	}
-	data, _ := json.Marshal(result.StructuredContent)
+	data, err := json.Marshal(result.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var output toolOutput
 	if err := json.Unmarshal(data, &output); err != nil {
 		t.Fatalf("decode tool output: %v", err)
@@ -498,12 +507,15 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect client without URL elicitation: %v", err)
 	}
-	defer unsupportedSession.Close()
+	defer func() { _ = unsupportedSession.Close() }()
 	unsupportedResult, err := unsupportedSession.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_open_policy_control", Arguments: map[string]any{"candidate_id": candidate.GetId(), "target_rollout_stage": "block", "expected_updated_at": stored.GetUpdatedAt().AsTime().Format(time.RFC3339Nano)}})
 	if err != nil || unsupportedResult.IsError {
 		t.Fatalf("unsupported URL fallback: result %+v, err %v", unsupportedResult, err)
 	}
-	data, _ = json.Marshal(unsupportedResult.StructuredContent)
+	data, err = json.Marshal(unsupportedResult.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
 	output = toolOutput{}
 	if err := json.Unmarshal(data, &output); err != nil {
 		t.Fatalf("decode unsupported URL output: %v", err)

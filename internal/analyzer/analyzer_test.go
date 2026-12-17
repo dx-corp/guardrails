@@ -79,7 +79,11 @@ func TestExternalAnalyzerStampsTrustedIdentityAndArtifact(t *testing.T) {
 	if got := receipt.GetSignals()[0].GetAnalyzer(); got.GetId() != "semgrep" || string(got.GetConfigSha256()) != string(wantConfigDigest[:]) || string(got.GetToolSha256()) != string(wantToolDigest[:]) {
 		t.Fatalf("signal identity = %+v", got)
 	}
-	if got := analyzer.(*externalAnalyzer).config.Tool; len(got) != 0 {
+	ext, ok := analyzer.(*externalAnalyzer)
+	if !ok {
+		t.Fatal("expected external analyzer")
+	}
+	if got := ext.config.Tool; len(got) != 0 {
 		t.Fatalf("tool bytes retained: %q", got)
 	}
 }
@@ -190,7 +194,11 @@ func TestNewExternalDefaultsAndValidatesOutputLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := a.(*externalAnalyzer).maxOutputBytes; got != 1<<20 {
+	ext, ok := a.(*externalAnalyzer)
+	if !ok {
+		t.Fatal("expected external analyzer")
+	}
+	if got := ext.maxOutputBytes; got != 1<<20 {
 		t.Fatalf("default max output bytes = %d", got)
 	}
 	if _, err := NewExternal(Config{ID: "bounded", Version: "1", Executable: executable, MaxOutputBytes: -1, CoveredSignals: []roomv1.SignalKind{secretSignal}}); err == nil {

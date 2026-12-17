@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -83,7 +84,18 @@ CREATE INDEX IF NOT EXISTS policy_replay_candidate_idx ON policy_replay_runs(pol
 CREATE INDEX IF NOT EXISTS tuning_candidate_idx ON tuning_decisions(policy_candidate_id, occurred_at DESC, decision_id DESC);
 `
 
+// Store binds one request's cancellation to SQLite calls. All views share
+// the same lock, current snapshot and connection pool.
 type Store struct {
+	*storeState
+	ctx context.Context
+}
+
+func (s *Store) WithContext(ctx context.Context) *Store {
+	return &Store{storeState: s.storeState, ctx: ctx}
+}
+
+type storeState struct {
 	db       *sql.DB
 	mu       sync.Mutex
 	snapshot *roomv1.StoreSnapshot
@@ -124,12 +136,12 @@ func Open(path string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	for _, statement := range []string{"PRAGMA journal_mode=WAL", "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=5000", schema} {
-		if _, err := db.Exec(statement); err != nil {
+		if _, err := db.ExecContext(context.Background(), statement); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("initialize sqlite store: %w", err)
 		}
 	}
-	s := &Store{db: db}
+	s := &Store{storeState: &storeState{db: db}, ctx: context.Background()}
 	if legacy != nil {
 		s.snapshot = legacy
 	} else if err := s.load(); err != nil {
@@ -202,7 +214,7 @@ func (s *Store) UpsertRule(rule *roomv1.Rule) (*roomv1.Rule, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	candidate := proto.Clone(s.snapshot).(*roomv1.StoreSnapshot)
+	candidate := proto.CloneOf(s.snapshot)
 	now := timestamppb.Now()
 	if copyRule.GetCreatedAt() == nil {
 		copyRule.CreatedAt = now
@@ -227,7 +239,7 @@ func (s *Store) UpsertRule(rule *roomv1.Rule) (*roomv1.Rule, error) {
 func (s *Store) DeleteRule(id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	candidate := proto.Clone(s.snapshot).(*roomv1.StoreSnapshot)
+	candidate := proto.CloneOf(s.snapshot)
 	for i, rule := range candidate.DraftRules {
 		if rule.GetId() == id {
 			candidate.DraftRules = append(candidate.DraftRules[:i], candidate.DraftRules[i+1:]...)
@@ -256,7 +268,7 @@ func (s *Store) Publish(author, notes string) (*roomv1.RulesetVersion, error) {
 func (s *Store) PublishAudited(author, notes string, audit *roomv1.AuditEvent) (*roomv1.RulesetVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	candidate := proto.Clone(s.snapshot).(*roomv1.StoreSnapshot)
+	candidate := proto.CloneOf(s.snapshot)
 	for _, rule := range candidate.GetDraftRules() {
 		if err := validateRule(rule); err != nil {
 			return nil, fmt.Errorf("publish rule %q: %w", rule.GetId(), err)
@@ -291,7 +303,7 @@ func (s *Store) Rollback(version int32) (*roomv1.RulesetVersion, error) {
 func (s *Store) RollbackAudited(version int32, audit *roomv1.AuditEvent) (*roomv1.RulesetVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	candidate := proto.Clone(s.snapshot).(*roomv1.StoreSnapshot)
+	candidate := proto.CloneOf(s.snapshot)
 	var target *roomv1.RulesetVersion
 	for _, ruleset := range candidate.Versions {
 		if ruleset.GetVersion() == version {
@@ -357,7 +369,7 @@ func (s *Store) UpdateMCPPolicyAudited(policy *roomv1.McpCompliancePolicy, audit
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	candidate := proto.Clone(s.snapshot).(*roomv1.StoreSnapshot)
+	candidate := proto.CloneOf(s.snapshot)
 	candidate.DraftMcpPolicy = cloneMCPPolicy(policy)
 	return cloneMCPPolicy(policy), s.commitCandidateLocked(candidate, nil, audit)
 }
@@ -372,11 +384,11 @@ type auditExecutor interface {
 }
 
 func (s *Store) commitIntelligenceMutation(audit *roomv1.AuditEvent, mutate func(*sql.Tx) error) error {
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(s.ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if mutate != nil {
 		if err := mutate(tx); err != nil {
 			return err
@@ -400,7 +412,7 @@ func appendAudit(executor auditExecutor, event *roomv1.AuditEvent) (string, erro
 	if event.GetOccurredAt() == nil {
 		event.OccurredAt = timestamppb.Now()
 	}
-	copyEvent := proto.Clone(event).(*roomv1.AuditEvent)
+	copyEvent := proto.CloneOf(event)
 	payload, err := proto.MarshalOptions{Deterministic: true}.Marshal(copyEvent)
 	if err != nil {
 		return "", err
@@ -435,11 +447,11 @@ func (s *Store) ListAudit(limit int32, kind roomv1.AuditEventKind) ([]*roomv1.Au
 	}
 	query += ` ORDER BY occurred_at DESC, event_id DESC LIMIT ?`
 	args = append(args, limit)
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.db.QueryContext(s.ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	events := make([]*roomv1.AuditEvent, 0)
 	for rows.Next() {
 		var eventID, workspaceID, repository, subjectID string
@@ -463,17 +475,22 @@ func (s *Store) ListAudit(limit int32, kind roomv1.AuditEventKind) ([]*roomv1.Au
 	return events, rows.Err()
 }
 
+func lookupError(err error) error {
+	// Absence is a valid lookup result, distinct from a storage failure.
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	return err
+}
+
 func (s *Store) AuditEvent(id string) (*roomv1.AuditEvent, error) {
 	if strings.TrimSpace(id) == "" {
 		return nil, errors.New("audit event id is required")
 	}
 	var indexedID string
 	var payload, digest []byte
-	if err := s.db.QueryRow(`SELECT event_id, payload, payload_sha256 FROM audit_events WHERE event_id = ?`, id).Scan(&indexedID, &payload, &digest); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
+	if err := s.db.QueryRowContext(s.ctx, `SELECT event_id, payload, payload_sha256 FROM audit_events WHERE event_id = ?`, id).Scan(&indexedID, &payload, &digest); err != nil {
+		return nil, lookupError(err)
 	}
 	if err := verifyPayloadDigest(payload, digest, "audit event"); err != nil {
 		return nil, err
@@ -553,11 +570,8 @@ func (s *Store) reviewFinding(id string) (*roomv1.ReviewFinding, error) {
 	var indexedID, repository string
 	var claimKind int32
 	var payload, digest []byte
-	if err := s.db.QueryRow(`SELECT finding_id, repository, claim_kind, payload, payload_sha256 FROM review_findings WHERE finding_id = ?`, id).Scan(&indexedID, &repository, &claimKind, &payload, &digest); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
+	if err := s.db.QueryRowContext(s.ctx, `SELECT finding_id, repository, claim_kind, payload, payload_sha256 FROM review_findings WHERE finding_id = ?`, id).Scan(&indexedID, &repository, &claimKind, &payload, &digest); err != nil {
+		return nil, lookupError(err)
 	}
 	if err := verifyPayloadDigest(payload, digest, "review finding"); err != nil {
 		return nil, err
@@ -595,11 +609,11 @@ func (s *Store) ListReviewFindings(repository string, claimKind roomv1.ReviewCla
 	}
 	query += ` ORDER BY updated_at DESC, finding_id DESC LIMIT ?`
 	args = append(args, limit)
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.db.QueryContext(s.ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	findings := make([]*roomv1.ReviewFinding, 0)
 	for rows.Next() {
 		finding := &roomv1.ReviewFinding{}
@@ -762,7 +776,7 @@ func (s *Store) UpsertPolicyCandidateAudited(candidate *roomv1.PolicyCandidate, 
 		return nil, err
 	}
 	if err := s.commitIntelligenceMutation(audit, func(tx *sql.Tx) error {
-		_, writeErr := tx.Exec(`INSERT INTO policy_candidates(candidate_id, rollout_stage, created_at, updated_at, payload, payload_sha256) VALUES(?,?,?,?,?,?) ON CONFLICT(candidate_id) DO UPDATE SET rollout_stage=excluded.rollout_stage, created_at=excluded.created_at, updated_at=excluded.updated_at, payload=excluded.payload, payload_sha256=excluded.payload_sha256`, copyCandidate.GetId(), int32(copyCandidate.GetRolloutStage()), copyCandidate.GetCreatedAt().AsTime().UnixNano(), copyCandidate.GetUpdatedAt().AsTime().UnixNano(), payload, digest)
+		_, writeErr := tx.ExecContext(s.ctx, `INSERT INTO policy_candidates(candidate_id, rollout_stage, created_at, updated_at, payload, payload_sha256) VALUES(?,?,?,?,?,?) ON CONFLICT(candidate_id) DO UPDATE SET rollout_stage=excluded.rollout_stage, created_at=excluded.created_at, updated_at=excluded.updated_at, payload=excluded.payload, payload_sha256=excluded.payload_sha256`, copyCandidate.GetId(), int32(copyCandidate.GetRolloutStage()), copyCandidate.GetCreatedAt().AsTime().UnixNano(), copyCandidate.GetUpdatedAt().AsTime().UnixNano(), payload, digest)
 		return writeErr
 	}); err != nil {
 		return nil, err
@@ -828,7 +842,7 @@ func (s *Store) UpsertPolicyCandidatesAudited(candidates []*roomv1.PolicyCandida
 		if audits[i] == nil {
 			return nil, fmt.Errorf("policy candidate batch audit %d is required", i)
 		}
-		copyAudit := proto.Clone(audits[i]).(*roomv1.AuditEvent)
+		copyAudit := proto.CloneOf(audits[i])
 		if copyAudit.GetPolicyCandidateId() == "" {
 			copyAudit.PolicyCandidateId = copyCandidate.GetId()
 		} else if copyAudit.GetPolicyCandidateId() != copyCandidate.GetId() {
@@ -841,13 +855,13 @@ func (s *Store) UpsertPolicyCandidatesAudited(candidates []*roomv1.PolicyCandida
 		prepared = append(prepared, preparedCandidate{candidate: copyCandidate, audit: copyAudit, payload: payload, digest: digest})
 	}
 
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(s.ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	for _, item := range prepared {
-		if _, err := tx.Exec(`INSERT INTO policy_candidates(candidate_id, rollout_stage, created_at, updated_at, payload, payload_sha256) VALUES(?,?,?,?,?,?) ON CONFLICT(candidate_id) DO UPDATE SET rollout_stage=excluded.rollout_stage, created_at=excluded.created_at, updated_at=excluded.updated_at, payload=excluded.payload, payload_sha256=excluded.payload_sha256`, item.candidate.GetId(), int32(item.candidate.GetRolloutStage()), item.candidate.GetCreatedAt().AsTime().UnixNano(), item.candidate.GetUpdatedAt().AsTime().UnixNano(), item.payload, item.digest); err != nil {
+		if _, err := tx.ExecContext(s.ctx, `INSERT INTO policy_candidates(candidate_id, rollout_stage, created_at, updated_at, payload, payload_sha256) VALUES(?,?,?,?,?,?) ON CONFLICT(candidate_id) DO UPDATE SET rollout_stage=excluded.rollout_stage, created_at=excluded.created_at, updated_at=excluded.updated_at, payload=excluded.payload, payload_sha256=excluded.payload_sha256`, item.candidate.GetId(), int32(item.candidate.GetRolloutStage()), item.candidate.GetCreatedAt().AsTime().UnixNano(), item.candidate.GetUpdatedAt().AsTime().UnixNano(), item.payload, item.digest); err != nil {
 			return nil, err
 		}
 		if _, err := appendAudit(tx, item.audit); err != nil {
@@ -871,7 +885,7 @@ func (s *Store) ApplyPolicyCandidate(candidate *roomv1.PolicyCandidate, expected
 	copyDecision := cloneTuningDecision(decision)
 	var copyAudit *roomv1.AuditEvent
 	if audit != nil {
-		copyAudit = proto.Clone(audit).(*roomv1.AuditEvent)
+		copyAudit = proto.CloneOf(audit)
 	}
 	if copyCandidate == nil || strings.TrimSpace(copyCandidate.GetId()) == "" {
 		return nil, nil, errors.New("policy candidate id is required")
@@ -880,7 +894,7 @@ func (s *Store) ApplyPolicyCandidate(candidate *roomv1.PolicyCandidate, expected
 		return nil, nil, fmt.Errorf("%w: expected updated_at is required", ErrPolicyCandidateConflict)
 	}
 	if err := expectedUpdatedAt.CheckValid(); err != nil {
-		return nil, nil, fmt.Errorf("%w: expected updated_at is invalid: %v", ErrPolicyCandidateConflict, err)
+		return nil, nil, fmt.Errorf("%w: expected updated_at is invalid: %w", ErrPolicyCandidateConflict, err)
 	}
 	if copyAudit == nil {
 		return nil, nil, errors.New("audit event is required")
@@ -923,7 +937,7 @@ func (s *Store) ApplyPolicyCandidate(candidate *roomv1.PolicyCandidate, expected
 		}
 	}
 
-	nextSnapshot := proto.Clone(s.snapshot).(*roomv1.StoreSnapshot)
+	nextSnapshot := proto.CloneOf(s.snapshot)
 	materialized := materializeCandidateRule(copyCandidate, nextSnapshot.GetDraftRules())
 	upsertDraftRule(nextSnapshot, materialized)
 	shouldPublish := candidateRequiresPublish(existing, copyCandidate)
@@ -942,12 +956,12 @@ func (s *Store) ApplyPolicyCandidate(candidate *roomv1.PolicyCandidate, expected
 	if err != nil {
 		return nil, nil, err
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(s.ctx, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer tx.Rollback()
-	result, err := tx.Exec(`UPDATE policy_candidates SET rollout_stage=?, created_at=?, updated_at=?, payload=?, payload_sha256=? WHERE candidate_id=? AND updated_at=?`, int32(copyCandidate.GetRolloutStage()), copyCandidate.GetCreatedAt().AsTime().UnixNano(), copyCandidate.GetUpdatedAt().AsTime().UnixNano(), candidatePayload, candidateDigest, copyCandidate.GetId(), expectedUpdatedAt.AsTime().UnixNano())
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(s.ctx, `UPDATE policy_candidates SET rollout_stage=?, created_at=?, updated_at=?, payload=?, payload_sha256=? WHERE candidate_id=? AND updated_at=?`, int32(copyCandidate.GetRolloutStage()), copyCandidate.GetCreatedAt().AsTime().UnixNano(), copyCandidate.GetUpdatedAt().AsTime().UnixNano(), candidatePayload, candidateDigest, copyCandidate.GetId(), expectedUpdatedAt.AsTime().UnixNano())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -959,12 +973,12 @@ func (s *Store) ApplyPolicyCandidate(candidate *roomv1.PolicyCandidate, expected
 		return nil, nil, fmt.Errorf("%w: candidate %q has changed", ErrPolicyCandidateConflict, copyCandidate.GetId())
 	}
 	if existing.GetRolloutStage() == roomv1.RolloutStage_ROLLOUT_STAGE_DRAFT && activeRolloutStage(copyCandidate.GetRolloutStage()) {
-		if err := supersedePolicyCandidateRevisionsTx(tx, copyCandidate); err != nil {
+		if err := supersedePolicyCandidateRevisionsTx(s.ctx, tx, copyCandidate); err != nil {
 			return nil, nil, err
 		}
 	}
 	if copyDecision != nil {
-		if err := saveTuningDecisionTx(tx, copyDecision); err != nil {
+		if err := saveTuningDecisionTx(s.ctx, tx, copyDecision); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -972,7 +986,7 @@ func (s *Store) ApplyPolicyCandidate(candidate *roomv1.PolicyCandidate, expected
 	if published != nil {
 		versions = []*roomv1.RulesetVersion{published}
 	}
-	if err := persistSnapshotTx(tx, nextSnapshot, versions, copyAudit); err != nil {
+	if err := persistSnapshotTx(s.ctx, tx, nextSnapshot, versions, copyAudit); err != nil {
 		return nil, nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -996,11 +1010,8 @@ func (s *Store) policyCandidate(id string) (*roomv1.PolicyCandidate, error) {
 	var indexedID string
 	var rolloutStage int32
 	var payload, digest []byte
-	if err := s.db.QueryRow(`SELECT candidate_id, rollout_stage, payload, payload_sha256 FROM policy_candidates WHERE candidate_id = ?`, id).Scan(&indexedID, &rolloutStage, &payload, &digest); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
+	if err := s.db.QueryRowContext(s.ctx, `SELECT candidate_id, rollout_stage, payload, payload_sha256 FROM policy_candidates WHERE candidate_id = ?`, id).Scan(&indexedID, &rolloutStage, &payload, &digest); err != nil {
+		return nil, lookupError(err)
 	}
 	if err := verifyPayloadDigest(payload, digest, "policy candidate"); err != nil {
 		return nil, err
@@ -1026,11 +1037,11 @@ func (s *Store) ListPolicyCandidates(stage roomv1.RolloutStage) ([]*roomv1.Polic
 		args = append(args, int32(stage))
 	}
 	query += ` ORDER BY updated_at DESC, candidate_id DESC`
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.db.QueryContext(s.ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	candidates := make([]*roomv1.PolicyCandidate, 0)
 	for rows.Next() {
 		candidate := &roomv1.PolicyCandidate{}
@@ -1067,7 +1078,7 @@ func (s *Store) SavePolicyReplayRunAudited(replay *roomv1.PolicyReplayRun, audit
 	defer s.mu.Unlock()
 	var indexedID, indexedCandidateID string
 	var existingPayload, existingDigest []byte
-	err := s.db.QueryRow(`SELECT replay_id, policy_candidate_id, payload, payload_sha256 FROM policy_replay_runs WHERE replay_id = ?`, copyReplay.GetId()).Scan(&indexedID, &indexedCandidateID, &existingPayload, &existingDigest)
+	err := s.db.QueryRowContext(s.ctx, `SELECT replay_id, policy_candidate_id, payload, payload_sha256 FROM policy_replay_runs WHERE replay_id = ?`, copyReplay.GetId()).Scan(&indexedID, &indexedCandidateID, &existingPayload, &existingDigest)
 	if err == nil {
 		if err := verifyPayloadDigest(existingPayload, existingDigest, "policy replay"); err != nil {
 			return nil, err
@@ -1115,7 +1126,7 @@ func (s *Store) SavePolicyReplayRunAudited(replay *roomv1.PolicyReplayRun, audit
 		return nil, err
 	}
 	if err := s.commitIntelligenceMutation(audit, func(tx *sql.Tx) error {
-		_, writeErr := tx.Exec(`INSERT INTO policy_replay_runs(replay_id, policy_candidate_id, started_at, completed_at, payload, payload_sha256) VALUES(?,?,?,?,?,?)`, copyReplay.GetId(), copyReplay.GetPolicyCandidateId(), copyReplay.GetStartedAt().AsTime().UnixNano(), copyReplay.GetCompletedAt().AsTime().UnixNano(), payload, digest)
+		_, writeErr := tx.ExecContext(s.ctx, `INSERT INTO policy_replay_runs(replay_id, policy_candidate_id, started_at, completed_at, payload, payload_sha256) VALUES(?,?,?,?,?,?)`, copyReplay.GetId(), copyReplay.GetPolicyCandidateId(), copyReplay.GetStartedAt().AsTime().UnixNano(), copyReplay.GetCompletedAt().AsTime().UnixNano(), payload, digest)
 		return writeErr
 	}); err != nil {
 		return nil, err
@@ -1134,7 +1145,7 @@ func (s *Store) SavePolicyReplayAudited(replay *roomv1.PolicyReplayRun, audit *r
 }
 
 func (s *Store) ListPolicyReplayRuns(candidateID string, limit int32) ([]*roomv1.PolicyReplayRun, error) {
-	return listIntelligenceRecords(s.db, `policy_replay_runs`, `policy_candidate_id`, candidateID, `completed_at`, `replay_id`, limit, "policy replay", func(payload []byte) (*roomv1.PolicyReplayRun, error) {
+	return listIntelligenceRecords(s.ctx, s.db, `policy_replay_runs`, `policy_candidate_id`, candidateID, `completed_at`, `replay_id`, limit, "policy replay", func(payload []byte) (*roomv1.PolicyReplayRun, error) {
 		value := &roomv1.PolicyReplayRun{}
 		return value, proto.Unmarshal(payload, value)
 	}, func(value *roomv1.PolicyReplayRun) (string, string) {
@@ -1155,7 +1166,7 @@ func (s *Store) SaveTuningDecision(decision *roomv1.TuningDecision) error {
 	defer s.mu.Unlock()
 	var indexedID, indexedCandidateID string
 	var existingPayload, existingDigest []byte
-	err := s.db.QueryRow(`SELECT decision_id, policy_candidate_id, payload, payload_sha256 FROM tuning_decisions WHERE decision_id = ?`, copyDecision.GetId()).Scan(&indexedID, &indexedCandidateID, &existingPayload, &existingDigest)
+	err := s.db.QueryRowContext(s.ctx, `SELECT decision_id, policy_candidate_id, payload, payload_sha256 FROM tuning_decisions WHERE decision_id = ?`, copyDecision.GetId()).Scan(&indexedID, &indexedCandidateID, &existingPayload, &existingDigest)
 	if err == nil {
 		if err := verifyPayloadDigest(existingPayload, existingDigest, "tuning decision"); err != nil {
 			return err
@@ -1192,7 +1203,7 @@ func (s *Store) SaveTuningDecision(decision *roomv1.TuningDecision) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO tuning_decisions(decision_id, policy_candidate_id, occurred_at, payload, payload_sha256) VALUES(?,?,?,?,?)`, copyDecision.GetId(), copyDecision.GetPolicyCandidateId(), copyDecision.GetOccurredAt().AsTime().UnixNano(), payload, digest)
+	_, err = s.db.ExecContext(s.ctx, `INSERT INTO tuning_decisions(decision_id, policy_candidate_id, occurred_at, payload, payload_sha256) VALUES(?,?,?,?,?)`, copyDecision.GetId(), copyDecision.GetPolicyCandidateId(), copyDecision.GetOccurredAt().AsTime().UnixNano(), payload, digest)
 	if err != nil {
 		return err
 	}
@@ -1200,7 +1211,7 @@ func (s *Store) SaveTuningDecision(decision *roomv1.TuningDecision) error {
 }
 
 func (s *Store) ListTuningDecisions(candidateID string, limit int32) ([]*roomv1.TuningDecision, error) {
-	return listIntelligenceRecords(s.db, `tuning_decisions`, `policy_candidate_id`, candidateID, `occurred_at`, `decision_id`, limit, "tuning decision", func(payload []byte) (*roomv1.TuningDecision, error) {
+	return listIntelligenceRecords(s.ctx, s.db, `tuning_decisions`, `policy_candidate_id`, candidateID, `occurred_at`, `decision_id`, limit, "tuning decision", func(payload []byte) (*roomv1.TuningDecision, error) {
 		value := &roomv1.TuningDecision{}
 		return value, proto.Unmarshal(payload, value)
 	}, func(value *roomv1.TuningDecision) (string, string) {
@@ -1210,7 +1221,7 @@ func (s *Store) ListTuningDecisions(candidateID string, limit int32) ([]*roomv1.
 
 func (s *Store) load() error {
 	var payload []byte
-	err := s.db.QueryRow(`SELECT snapshot FROM room_state WHERE id = 1`).Scan(&payload)
+	err := s.db.QueryRowContext(s.ctx, `SELECT snapshot FROM room_state WHERE id = 1`).Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -1221,11 +1232,11 @@ func (s *Store) load() error {
 	if err := proto.Unmarshal(payload, snapshot); err != nil {
 		return fmt.Errorf("decode sqlite snapshot: %w", err)
 	}
-	rows, err := s.db.Query(`SELECT payload FROM ruleset_versions ORDER BY version`)
+	rows, err := s.db.QueryContext(s.ctx, `SELECT payload FROM ruleset_versions ORDER BY version`)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	versions := make([]*roomv1.RulesetVersion, 0)
 	for rows.Next() {
 		var versionPayload []byte
@@ -1269,19 +1280,19 @@ func (s *Store) commitCandidateLocked(candidate *roomv1.StoreSnapshot, versions 
 }
 
 func (s *Store) persistSnapshotLocked(snapshot *roomv1.StoreSnapshot, versions []*roomv1.RulesetVersion, audit *roomv1.AuditEvent) error {
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(s.ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	if err := persistSnapshotTx(tx, snapshot, versions, audit); err != nil {
+	defer func() { _ = tx.Rollback() }()
+	if err := persistSnapshotTx(s.ctx, tx, snapshot, versions, audit); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func persistSnapshotTx(tx *sql.Tx, snapshot *roomv1.StoreSnapshot, versions []*roomv1.RulesetVersion, audit *roomv1.AuditEvent) error {
-	state := proto.Clone(snapshot).(*roomv1.StoreSnapshot)
+func persistSnapshotTx(ctx context.Context, tx *sql.Tx, snapshot *roomv1.StoreSnapshot, versions []*roomv1.RulesetVersion, audit *roomv1.AuditEvent) error {
+	state := proto.CloneOf(snapshot)
 	state.Versions = nil
 	payload, err := proto.MarshalOptions{Deterministic: true}.Marshal(state)
 	if err != nil {
@@ -1294,11 +1305,11 @@ func persistSnapshotTx(tx *sql.Tx, snapshot *roomv1.StoreSnapshot, versions []*r
 		if marshalErr != nil {
 			return marshalErr
 		}
-		if _, err := tx.Exec(`INSERT INTO ruleset_versions(version, payload) VALUES(?, ?) ON CONFLICT(version) DO UPDATE SET payload=excluded.payload`, version.GetVersion(), versionPayload); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ruleset_versions(version, payload) VALUES(?, ?) ON CONFLICT(version) DO UPDATE SET payload=excluded.payload`, version.GetVersion(), versionPayload); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO room_state(id, snapshot, updated_at) VALUES(1, ?, ?) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, updated_at=excluded.updated_at`, payload, time.Now().UnixNano()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO room_state(id, snapshot, updated_at) VALUES(1, ?, ?) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, updated_at=excluded.updated_at`, payload, time.Now().UnixNano()); err != nil {
 		return err
 	}
 	if audit != nil {
@@ -1400,12 +1411,12 @@ func publishCandidateSnapshot(snapshot *roomv1.StoreSnapshot, candidate *roomv1.
 	return ruleset, nil
 }
 
-func saveTuningDecisionTx(tx *sql.Tx, decision *roomv1.TuningDecision) error {
+func saveTuningDecisionTx(ctx context.Context, tx *sql.Tx, decision *roomv1.TuningDecision) error {
 	payload, digest, err := deterministicPayload(decision)
 	if err != nil {
 		return err
 	}
-	result, err := tx.Exec(`INSERT INTO tuning_decisions(decision_id, policy_candidate_id, occurred_at, payload, payload_sha256) VALUES(?,?,?,?,?) ON CONFLICT(decision_id) DO NOTHING`, decision.GetId(), decision.GetPolicyCandidateId(), decision.GetOccurredAt().AsTime().UnixNano(), payload, digest)
+	result, err := tx.ExecContext(ctx, `INSERT INTO tuning_decisions(decision_id, policy_candidate_id, occurred_at, payload, payload_sha256) VALUES(?,?,?,?,?) ON CONFLICT(decision_id) DO NOTHING`, decision.GetId(), decision.GetPolicyCandidateId(), decision.GetOccurredAt().AsTime().UnixNano(), payload, digest)
 	if err != nil {
 		return err
 	}
@@ -1418,7 +1429,7 @@ func saveTuningDecisionTx(tx *sql.Tx, decision *roomv1.TuningDecision) error {
 	}
 	var indexedID, indexedCandidateID string
 	var existingPayload, existingDigest []byte
-	if err := tx.QueryRow(`SELECT decision_id, policy_candidate_id, payload, payload_sha256 FROM tuning_decisions WHERE decision_id = ?`, decision.GetId()).Scan(&indexedID, &indexedCandidateID, &existingPayload, &existingDigest); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT decision_id, policy_candidate_id, payload, payload_sha256 FROM tuning_decisions WHERE decision_id = ?`, decision.GetId()).Scan(&indexedID, &indexedCandidateID, &existingPayload, &existingDigest); err != nil {
 		return err
 	}
 	if err := verifyPayloadDigest(existingPayload, existingDigest, "tuning decision"); err != nil {
@@ -1430,12 +1441,12 @@ func saveTuningDecisionTx(tx *sql.Tx, decision *roomv1.TuningDecision) error {
 	return nil
 }
 
-func supersedePolicyCandidateRevisionsTx(tx *sql.Tx, replacement *roomv1.PolicyCandidate) error {
+func supersedePolicyCandidateRevisionsTx(ctx context.Context, tx *sql.Tx, replacement *roomv1.PolicyCandidate) error {
 	ruleID := strings.TrimSpace(replacement.GetProposedRule().GetId())
 	if ruleID == "" {
 		return errors.New("replacement candidate proposed rule id is required")
 	}
-	rows, err := tx.Query(`SELECT candidate_id, rollout_stage, updated_at, payload, payload_sha256 FROM policy_candidates WHERE candidate_id <> ?`, replacement.GetId())
+	rows, err := tx.QueryContext(ctx, `SELECT candidate_id, rollout_stage, updated_at, payload, payload_sha256 FROM policy_candidates WHERE candidate_id <> ?`, replacement.GetId())
 	if err != nil {
 		return err
 	}
@@ -1450,20 +1461,20 @@ func supersedePolicyCandidateRevisionsTx(tx *sql.Tx, replacement *roomv1.PolicyC
 		var updatedAt int64
 		var payload, digest []byte
 		if err := rows.Scan(&indexedID, &indexedStage, &updatedAt, &payload, &digest); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		if err := verifyPayloadDigest(payload, digest, "policy candidate"); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		candidate := &roomv1.PolicyCandidate{}
 		if err := proto.Unmarshal(payload, candidate); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return fmt.Errorf("decode policy candidate: %w", err)
 		}
 		if candidate.GetId() != indexedID || int32(candidate.GetRolloutStage()) != indexedStage {
-			rows.Close()
+			_ = rows.Close()
 			return errors.New("policy candidate indexed identity does not match payload")
 		}
 		if activeRolloutStage(candidate.GetRolloutStage()) && candidate.GetProposedRule().GetId() == ruleID {
@@ -1487,7 +1498,7 @@ func supersedePolicyCandidateRevisionsTx(tx *sql.Tx, replacement *roomv1.PolicyC
 		if err != nil {
 			return err
 		}
-		result, err := tx.Exec(`UPDATE policy_candidates SET rollout_stage=?, updated_at=?, payload=?, payload_sha256=? WHERE candidate_id=? AND updated_at=?`, int32(prior.candidate.GetRolloutStage()), prior.candidate.GetUpdatedAt().AsTime().UnixNano(), payload, digest, prior.candidate.GetId(), prior.updatedAt)
+		result, err := tx.ExecContext(ctx, `UPDATE policy_candidates SET rollout_stage=?, updated_at=?, payload=?, payload_sha256=? WHERE candidate_id=? AND updated_at=?`, int32(prior.candidate.GetRolloutStage()), prior.candidate.GetUpdatedAt().AsTime().UnixNano(), payload, digest, prior.candidate.GetId(), prior.updatedAt)
 		if err != nil {
 			return err
 		}
@@ -1520,18 +1531,18 @@ func importLegacySnapshot(path string) (*roomv1.StoreSnapshot, error) {
 	return snapshot, nil
 }
 
-func readLegacySnapshot(path string) (*roomv1.StoreSnapshot, error) {
+func readLegacySnapshot(path string) (snapshot *roomv1.StoreSnapshot, err error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return snapshot, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	if len(bytes.TrimSpace(data)) == 0 || bytes.TrimSpace(data)[0] != '{' {
-		return nil, nil
+		return snapshot, nil
 	}
-	snapshot := &roomv1.StoreSnapshot{}
+	snapshot = &roomv1.StoreSnapshot{}
 	if err := protojson.Unmarshal(data, snapshot); err != nil {
 		return nil, fmt.Errorf("read legacy store %s: %w", path, err)
 	}
@@ -1543,7 +1554,7 @@ func syncDirectory(path string) error {
 	if err != nil {
 		return err
 	}
-	defer directory.Close()
+	defer func() { _ = directory.Close() }()
 	return directory.Sync()
 }
 
@@ -1564,7 +1575,7 @@ func verifyPayloadDigest(payload, expected []byte, recordType string) error {
 	return nil
 }
 
-func listIntelligenceRecords[T any](db *sql.DB, table, filterColumn, filterValue, timeColumn, idColumn string, limit int32, recordType string, decode func([]byte) (*T, error), indexedIdentity func(*T) (string, string)) ([]*T, error) {
+func listIntelligenceRecords[T any](ctx context.Context, db *sql.DB, table, filterColumn, filterValue, timeColumn, idColumn string, limit int32, recordType string, decode func([]byte) (*T, error), indexedIdentity func(*T) (string, string)) ([]*T, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
@@ -1576,11 +1587,11 @@ func listIntelligenceRecords[T any](db *sql.DB, table, filterColumn, filterValue
 	}
 	query += ` ORDER BY ` + timeColumn + ` DESC, ` + idColumn + ` DESC LIMIT ?`
 	args = append(args, limit)
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	values := make([]*T, 0)
 	for rows.Next() {
 		var indexedID, indexedFilter string
@@ -1875,7 +1886,7 @@ func cloneRule(rule *roomv1.Rule) *roomv1.Rule {
 	if rule == nil {
 		return nil
 	}
-	return proto.Clone(rule).(*roomv1.Rule)
+	return proto.CloneOf(rule)
 }
 
 func cloneRules(rules []*roomv1.Rule) []*roomv1.Rule {
@@ -1890,56 +1901,56 @@ func cloneRuleset(ruleset *roomv1.RulesetVersion) *roomv1.RulesetVersion {
 	if ruleset == nil {
 		return nil
 	}
-	return proto.Clone(ruleset).(*roomv1.RulesetVersion)
+	return proto.CloneOf(ruleset)
 }
 
 func cloneMCPPolicy(policy *roomv1.McpCompliancePolicy) *roomv1.McpCompliancePolicy {
 	if policy == nil {
 		return nil
 	}
-	return proto.Clone(policy).(*roomv1.McpCompliancePolicy)
+	return proto.CloneOf(policy)
 }
 
 func cloneReviewFinding(finding *roomv1.ReviewFinding) *roomv1.ReviewFinding {
 	if finding == nil {
 		return nil
 	}
-	return proto.Clone(finding).(*roomv1.ReviewFinding)
+	return proto.CloneOf(finding)
 }
 
 func cloneReviewOutcome(outcome *roomv1.ReviewOutcome) *roomv1.ReviewOutcome {
 	if outcome == nil {
 		return nil
 	}
-	return proto.Clone(outcome).(*roomv1.ReviewOutcome)
+	return proto.CloneOf(outcome)
 }
 
 func cloneReviewAdjudication(adjudication *roomv1.ReviewAdjudication) *roomv1.ReviewAdjudication {
 	if adjudication == nil {
 		return nil
 	}
-	return proto.Clone(adjudication).(*roomv1.ReviewAdjudication)
+	return proto.CloneOf(adjudication)
 }
 
 func clonePolicyCandidate(candidate *roomv1.PolicyCandidate) *roomv1.PolicyCandidate {
 	if candidate == nil {
 		return nil
 	}
-	return proto.Clone(candidate).(*roomv1.PolicyCandidate)
+	return proto.CloneOf(candidate)
 }
 
 func clonePolicyReplayRun(replay *roomv1.PolicyReplayRun) *roomv1.PolicyReplayRun {
 	if replay == nil {
 		return nil
 	}
-	return proto.Clone(replay).(*roomv1.PolicyReplayRun)
+	return proto.CloneOf(replay)
 }
 
 func cloneTuningDecision(decision *roomv1.TuningDecision) *roomv1.TuningDecision {
 	if decision == nil {
 		return nil
 	}
-	return proto.Clone(decision).(*roomv1.TuningDecision)
+	return proto.CloneOf(decision)
 }
 
 func sortRules(rules []*roomv1.Rule) {

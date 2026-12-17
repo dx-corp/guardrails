@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -30,7 +31,7 @@ func TestDashboardRuleLifecycleAPI(t *testing.T) {
 	defer server.Close()
 
 	body := `{"rule":{"id":"test-dashboard-rule","title":"Dashboard rule","description":"Created from API","severity":4,"enabled":true,"triggers":[{"signal":3}],"requiredCoverage":[3]}}`
-	resp, err := http.Post(server.URL+"/api/rules", "application/json", strings.NewReader(body))
+	resp, err := testRequest(t, http.MethodPost, server.URL+"/api/rules", strings.NewReader(body))
 	if err != nil {
 		t.Fatalf("create rule: %v", err)
 	}
@@ -46,7 +47,7 @@ func TestDashboardRuleLifecycleAPI(t *testing.T) {
 		t.Fatal("created rule was not persisted")
 	}
 
-	req, err := http.NewRequest(http.MethodDelete, server.URL+"/api/rules/test-dashboard-rule", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, server.URL+"/api/rules/test-dashboard-rule", nil)
 	if err != nil {
 		t.Fatalf("delete request: %v", err)
 	}
@@ -72,15 +73,15 @@ func TestDashboardSupportsNonMutatingPolicyControlDeepLinks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	httpServer := httptest.NewServer(New(app.New(ruleStore), WithLocalAuth()))
 	defer httpServer.Close()
 
-	resp, err := http.Get(httpServer.URL + "/")
+	resp, err := testRequest(t, http.MethodGet, httpServer.URL+"/", nil)
 	if err != nil {
 		t.Fatalf("get dashboard: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read dashboard: %v", err)
@@ -137,13 +138,13 @@ func TestCredentialScopeRotationAPIRequiresHumanOperatorAndReturnsAuditedTokenOn
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	httpServer := httptest.NewServer(New(app.New(ruleStore), WithAuthenticator(authenticator)))
 	defer httpServer.Close()
 	body := `{"credential_id":"codex-local","workspace_id":"local","repository":"evalops/platform","agent_id":"codex","confirmation":"APPROVE"}`
 	request := func(token string) *http.Response {
 		t.Helper()
-		req, err := http.NewRequest(http.MethodPost, httpServer.URL+"/api/credentials/rotate-scope", strings.NewReader(body))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, httpServer.URL+"/api/credentials/rotate-scope", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,13 +157,13 @@ func TestCredentialScopeRotationAPIRequiresHumanOperatorAndReturnsAuditedTokenOn
 		return resp
 	}
 	if resp := request(automationToken); resp.StatusCode != http.StatusForbidden {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatalf("non-human status = %d", resp.StatusCode)
 	} else {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 	}
 	resp := request(humanToken)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("rotation status = %d", resp.StatusCode)
 	}
@@ -180,7 +181,7 @@ func TestCredentialScopeRotationAPIRequiresHumanOperatorAndReturnsAuditedTokenOn
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reloaded.Authenticate(oldToken); err != auth.ErrUnauthenticated {
+	if _, err := reloaded.Authenticate(oldToken); !errors.Is(err, auth.ErrUnauthenticated) {
 		t.Fatalf("old token remains valid: %v", err)
 	}
 	if principal, err := reloaded.Authenticate(result.Token); err != nil || principal.Scope.Repository != "evalops/platform" {
@@ -206,7 +207,7 @@ func TestReviewIntelligenceLifecycleAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	server := httptest.NewServer(New(app.New(ruleStore), WithLocalAuth()))
 	defer server.Close()
 
@@ -281,7 +282,7 @@ func TestReviewIntelligenceLifecycleAPI(t *testing.T) {
 		t.Fatal("shadow transition did not publish an executable shadow rule")
 	}
 
-	response, err = http.Get(server.URL + "/api/policy-candidates")
+	response, err = testRequest(t, http.MethodGet, server.URL+"/api/policy-candidates", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +299,7 @@ func postProto(t *testing.T, url string, message proto.Message) *http.Response {
 	if err != nil {
 		t.Fatalf("marshal request: %v", err)
 	}
-	response, err := http.Post(url, "application/json", strings.NewReader(string(body)))
+	response, err := testRequest(t, http.MethodPost, url, strings.NewReader(string(body)))
 	if err != nil {
 		t.Fatalf("post %s: %v", url, err)
 	}
@@ -310,7 +311,7 @@ func TestDashboardEditPreservesExistingRuleScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	server := httptest.NewServer(New(app.New(ruleStore), WithLocalAuth()))
 	defer server.Close()
 
@@ -324,8 +325,8 @@ func TestDashboardEditPreservesExistingRuleScope(t *testing.T) {
 	if original == nil || len(original.GetScope().GetPaths()) == 0 {
 		t.Fatalf("expected path-scoped built-in rule, got %+v", original)
 	}
-	originalScope := proto.Clone(original.GetScope()).(*roomv1.RuleScope)
-	edited := proto.Clone(original).(*roomv1.Rule)
+	originalScope := proto.CloneOf(original.GetScope())
+	edited := proto.CloneOf(original)
 	edited.Title = "Edited title"
 	edited.Scope = nil // The dashboard's legacy form omitted non-editable scope fields.
 	body, err := protojson.Marshal(&roomv1.CreateRuleRequest{Rule: edited})
@@ -333,7 +334,7 @@ func TestDashboardEditPreservesExistingRuleScope(t *testing.T) {
 		t.Fatalf("marshal dashboard edit: %v", err)
 	}
 
-	response, err := http.Post(server.URL+"/api/rules", "application/json", strings.NewReader(string(body)))
+	response, err := testRequest(t, http.MethodPost, server.URL+"/api/rules", strings.NewReader(string(body)))
 	if err != nil {
 		t.Fatalf("save dashboard edit: %v", err)
 	}
@@ -346,13 +347,13 @@ func TestDashboardEditPreservesExistingRuleScope(t *testing.T) {
 		t.Fatalf("saved scope = %+v, want %+v", created.GetRule().GetScope(), originalScope)
 	}
 
-	cleared := proto.Clone(created.GetRule()).(*roomv1.Rule)
+	cleared := proto.CloneOf(created.GetRule())
 	cleared.Scope = &roomv1.RuleScope{}
 	body, err = protojson.Marshal(&roomv1.CreateRuleRequest{Rule: cleared})
 	if err != nil {
 		t.Fatalf("marshal explicit scope clear: %v", err)
 	}
-	response, err = http.Post(server.URL+"/api/rules", "application/json", strings.NewReader(string(body)))
+	response, err = testRequest(t, http.MethodPost, server.URL+"/api/rules", strings.NewReader(string(body)))
 	if err != nil {
 		t.Fatalf("save explicit scope clear: %v", err)
 	}
@@ -379,12 +380,12 @@ func TestDashboardEvaluationUsesExplicitPhase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	provider := &phaseRecordingAnalyzer{}
 	server := httptest.NewServer(New(app.New(ruleStore, app.WithAnalyzer(provider)), WithLocalAuth()))
 	defer server.Close()
 
-	response, err := http.Post(server.URL+"/api/evaluate", "application/json", strings.NewReader(`{"phase":2,"plan":"nonempty plan","diff":""}`))
+	response, err := testRequest(t, http.MethodPost, server.URL+"/api/evaluate", strings.NewReader(`{"phase":2,"plan":"nonempty plan","diff":""}`))
 	if err != nil {
 		t.Fatalf("evaluate empty diff: %v", err)
 	}
@@ -396,11 +397,11 @@ func TestDashboardEvaluationUsesExplicitPhase(t *testing.T) {
 		t.Fatalf("analyzer input = %+v, want explicit diff phase with empty content", provider.input)
 	}
 
-	response, err = http.Post(server.URL+"/api/evaluate", "application/json", strings.NewReader(`{"phase":0,"plan":"missing typed phase"}`))
+	response, err = testRequest(t, http.MethodPost, server.URL+"/api/evaluate", strings.NewReader(`{"phase":0,"plan":"missing typed phase"}`))
 	if err != nil {
 		t.Fatalf("evaluate invalid phase: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusBadRequest {
 		t.Fatalf("invalid phase status = %d, want 400", response.StatusCode)
 	}
@@ -422,7 +423,7 @@ func TestLocalAuthMiddlewareUsesDeclaredRouteRole(t *testing.T) {
 				got, _ = auth.PrincipalFromContext(r.Context())
 				w.WriteHeader(http.StatusNoContent)
 			}))
-			request := httptest.NewRequest(http.MethodGet, "/path-name-does-not-determine-role", nil)
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/path-name-does-not-determine-role", nil)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != http.StatusNoContent || got != tt.want {
@@ -445,7 +446,7 @@ func (a *phaseRecordingAnalyzer) Analyze(_ context.Context, input analyzer.Input
 
 func dashboardRuleExists(t *testing.T, serverURL, ruleID string) bool {
 	t.Helper()
-	response, err := http.Get(serverURL + "/api/rules")
+	response, err := testRequest(t, http.MethodGet, serverURL+"/api/rules", nil)
 	if err != nil {
 		t.Fatalf("list rules: %v", err)
 	}
@@ -500,7 +501,7 @@ func TestRegistryAuthenticationAndRoles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	httpServer := httptest.NewServer(New(app.New(ruleStore), WithRegistry(registry)))
 	defer httpServer.Close()
 
@@ -509,7 +510,7 @@ func TestRegistryAuthenticationAndRoles(t *testing.T) {
 		want        int
 	}{{"admin", adminToken, http.StatusOK}, {"reviewer", reviewerToken, http.StatusForbidden}, {"agent", agentToken, http.StatusForbidden}} {
 		t.Run(test.name, func(t *testing.T) {
-			request, err := http.NewRequest(http.MethodGet, httpServer.URL+"/api/rules", nil)
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, httpServer.URL+"/api/rules", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -518,13 +519,13 @@ func TestRegistryAuthenticationAndRoles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer response.Body.Close()
+			defer func() { _ = response.Body.Close() }()
 			if response.StatusCode != test.want {
 				t.Fatalf("status = %d, want %d", response.StatusCode, test.want)
 			}
 		})
 	}
-	request, err := http.NewRequest(http.MethodGet, httpServer.URL+"/api/policy-candidates", nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, httpServer.URL+"/api/policy-candidates", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +534,7 @@ func TestRegistryAuthenticationAndRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("reviewer intelligence status = %d, want 200", response.StatusCode)
 	}
@@ -544,14 +545,14 @@ func TestRESTBodyLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	httpServer := httptest.NewServer(New(app.New(ruleStore), WithLocalAuth(), WithMaxBodyBytes(32)))
 	defer httpServer.Close()
-	response, err := http.Post(httpServer.URL+"/api/rules", "application/json", strings.NewReader(strings.Repeat("x", 64)))
+	response, err := testRequest(t, http.MethodPost, httpServer.URL+"/api/rules", strings.NewReader(strings.Repeat("x", 64)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusRequestEntityTooLarge)
 	}
@@ -562,7 +563,7 @@ func TestConnectBodyLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ruleStore.Close()
+	defer func() { _ = ruleStore.Close() }()
 	httpServer := httptest.NewServer(New(app.New(ruleStore), WithLocalAuth(), WithMaxBodyBytes(64)))
 	defer httpServer.Close()
 	client := roomv1connect.NewAgentRulesServiceClient(http.DefaultClient, httpServer.URL)
@@ -583,12 +584,24 @@ func TestProtectedRoutesRequireAuthenticationByDefault(t *testing.T) {
 	server := httptest.NewServer(New(app.New(ruleStore)))
 	defer server.Close()
 
-	resp, err := http.Get(server.URL + "/api/rules")
+	resp, err := testRequest(t, http.MethodGet, server.URL+"/api/rules", nil)
 	if err != nil {
 		t.Fatalf("get rules: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
 	}
+}
+
+func testRequest(t *testing.T, method, url string, body io.Reader) (*http.Response, error) {
+	t.Helper()
+	r, err := http.NewRequestWithContext(t.Context(), method, url, body)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	return http.DefaultClient.Do(r)
 }

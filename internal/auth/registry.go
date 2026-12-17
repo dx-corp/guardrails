@@ -106,7 +106,7 @@ func LoadRegistry(path string) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	return decodeRegistry(file)
 }
 func openPrivateFile(path string) (*os.File, error) {
@@ -116,15 +116,15 @@ func openPrivateFile(path string) (*os.File, error) {
 	}
 	info, err := file.Stat()
 	if err != nil {
-		file.Close()
+		_ = file.Close()
 		return nil, fmt.Errorf("stat credential registry: %w", err)
 	}
 	if !info.Mode().IsRegular() {
-		file.Close()
+		_ = file.Close()
 		return nil, errors.New("credential registry must be a regular file")
 	}
 	if info.Mode().Perm()&0o077 != 0 {
-		file.Close()
+		_ = file.Close()
 		return nil, errors.New("credential registry must not be accessible by group or others")
 	}
 	return file, nil
@@ -451,7 +451,7 @@ func writeRegistryAtomic(path string, stored registryFile) (returnErr error) {
 	if err != nil {
 		return fmt.Errorf("open credential registry directory: %w", err)
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }()
 	if err := dir.Sync(); err != nil {
 		return fmt.Errorf("sync credential registry directory: %w", err)
 	}

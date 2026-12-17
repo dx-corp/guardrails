@@ -18,7 +18,7 @@ import (
 
 func TestHypothesisDigestCanonicalAndImmutable(t *testing.T) {
 	hypothesis := canonicalTestHypothesis()
-	original := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	original := proto.CloneOf(hypothesis)
 	first, err := HypothesisDigest(hypothesis)
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestHypothesisDigestCanonicalAndImmutable(t *testing.T) {
 		t.Fatal("HypothesisDigest mutated its input")
 	}
 
-	reordered := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	reordered := proto.CloneOf(hypothesis)
 	slices.Reverse(reordered.AffectedPaths)
 	slices.Reverse(reordered.AffectedLocations)
 	second, err := HypothesisDigest(reordered)
@@ -41,7 +41,7 @@ func TestHypothesisDigestCanonicalAndImmutable(t *testing.T) {
 		t.Fatal("set ordering changed hypothesis digest")
 	}
 
-	presentation := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	presentation := proto.CloneOf(hypothesis)
 	presentation.Id = "caller-copy"
 	presentation.Invariant = "rewritten explanation"
 	presentation.Impact = "rewritten impact"
@@ -57,7 +57,7 @@ func TestHypothesisDigestCanonicalAndImmutable(t *testing.T) {
 		t.Fatal("presentation metadata changed hypothesis digest")
 	}
 
-	ordered := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	ordered := proto.CloneOf(hypothesis)
 	slices.Reverse(ordered.Preconditions)
 	orderedDigest, err := HypothesisDigest(ordered)
 	if err != nil {
@@ -66,7 +66,7 @@ func TestHypothesisDigestCanonicalAndImmutable(t *testing.T) {
 	if bytes.Equal(first, orderedDigest) {
 		t.Fatal("precondition order did not change hypothesis digest")
 	}
-	ordered = proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	ordered = proto.CloneOf(hypothesis)
 	slices.Reverse(ordered.CausalPath)
 	orderedDigest, err = HypothesisDigest(ordered)
 	if err != nil {
@@ -123,7 +123,7 @@ func TestEvidenceSetDigestCanonicalAndValidated(t *testing.T) {
 
 	reordered := cloneEvidence(evidence)
 	slices.Reverse(reordered)
-	reordered = append(reordered, proto.Clone(reordered[0]).(*roomv1.ReviewEvidenceRef))
+	reordered = append(reordered, proto.CloneOf(reordered[0]))
 	second, err := EvidenceSetDigest(reordered)
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestEvidenceSetDigestCanonicalAndValidated(t *testing.T) {
 		}},
 		{name: "conflicting duplicate", values: func() []*roomv1.ReviewEvidenceRef {
 			v := canonicalTestEvidence()
-			conflict := proto.Clone(v[0]).(*roomv1.ReviewEvidenceRef)
+			conflict := proto.CloneOf(v[0])
 			conflict.ContentSha256 = digestByte(0x99)
 			return append(v, conflict)
 		}},
@@ -194,7 +194,7 @@ func TestExecutionAndReceiptDigests(t *testing.T) {
 	if len(execution) != sha256.Size {
 		t.Fatalf("execution digest length = %d", len(execution))
 	}
-	reorderedVerifier := proto.Clone(verifierIdentity).(*roomv1.ReviewVerifierIdentity)
+	reorderedVerifier := proto.CloneOf(verifierIdentity)
 	slices.Reverse(reorderedVerifier.CoveredClaims)
 	reorderedExecution, err := ExecutionInputDigest(hypothesisDigest, hypothesis.GetArtifactSha256(), hypothesis.GetImpactSliceSha256(), reorderedVerifier)
 	if err != nil || !bytes.Equal(execution, reorderedExecution) {
@@ -205,7 +205,7 @@ func TestExecutionAndReceiptDigests(t *testing.T) {
 	}
 
 	receipt := canonicalTestReceipt(hypothesisDigest, execution)
-	original := proto.Clone(receipt).(*roomv1.ReviewVerificationReceipt)
+	original := proto.CloneOf(receipt)
 	receiptDigest, err := ReceiptDigest(receipt)
 	if err != nil {
 		t.Fatal(err)
@@ -283,8 +283,8 @@ func TestGoldenAuthorizationBoundary(t *testing.T) {
 
 func TestCompilerVerifiedFinding(t *testing.T) {
 	hypothesis, receipt, compiler := compilerFixture(t)
-	originalHypothesis := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
-	originalReceipt := proto.Clone(receipt).(*roomv1.ReviewVerificationReceipt)
+	originalHypothesis := proto.CloneOf(hypothesis)
+	originalReceipt := proto.CloneOf(receipt)
 	expectedEvidenceDigest, err := EvidenceSetDigest(receipt.GetEvidence())
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +317,7 @@ func TestCompilerVerifiedFinding(t *testing.T) {
 		t.Fatal("Compile mutated its inputs")
 	}
 
-	presentation := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	presentation := proto.CloneOf(hypothesis)
 	presentation.Invariant = "same structured claim, clearer explanation"
 	presentation.Impact = "clearer impact"
 	presentation.Remediation = []string{"clearer remediation"}
@@ -330,9 +330,9 @@ func TestCompilerVerifiedFinding(t *testing.T) {
 		t.Fatal("presentation-only rewrite changed finding identity")
 	}
 
-	identified := proto.Clone(hypothesis).(*roomv1.ReviewHypothesis)
+	identified := proto.CloneOf(hypothesis)
 	identified.Id = finding.GetHypothesis().GetId()
-	identifiedReceipt := proto.Clone(receipt).(*roomv1.ReviewVerificationReceipt)
+	identifiedReceipt := proto.CloneOf(receipt)
 	identifiedReceipt.Id = finding.GetReceipt().GetId()
 	identifiedResult, err := compiler.Compile(identified, identifiedReceipt)
 	if err != nil || identifiedResult.GetStatus() != roomv1.ReviewCompilationStatus_REVIEW_COMPILATION_STATUS_VERIFIED {
@@ -501,7 +501,7 @@ func compilerFixture(t *testing.T) (*roomv1.ReviewHypothesis, *roomv1.ReviewVeri
 
 func semanticCompiler(t *testing.T, hypothesis *roomv1.ReviewHypothesis, receipt *roomv1.ReviewVerificationReceipt) *Compiler {
 	t.Helper()
-	semantic := proto.Clone(receipt.GetVerifier()).(*roomv1.ReviewVerifierIdentity)
+	semantic := proto.CloneOf(receipt.GetVerifier())
 	semantic.Kind = roomv1.ReviewVerifierKind_REVIEW_VERIFIER_KIND_SEMANTIC_SCOUT
 	receipt.Verifier = semantic
 	hypothesisDigest, err := HypothesisDigest(hypothesis)
@@ -526,7 +526,7 @@ func semanticCompiler(t *testing.T, hypothesis *roomv1.ReviewHypothesis, receipt
 func uncoveredCompiler(t *testing.T, hypothesis *roomv1.ReviewHypothesis, receipt *roomv1.ReviewVerificationReceipt) *Compiler {
 	t.Helper()
 	uncovered := verifier("evalops.authorization-verifier", roomv1.ReviewVerifierKind_REVIEW_VERIFIER_KIND_DETERMINISTIC, roomv1.ReviewClaimKind_REVIEW_CLAIM_KIND_SECURITY_BOUNDARY)
-	receipt.Verifier = proto.Clone(uncovered).(*roomv1.ReviewVerifierIdentity)
+	receipt.Verifier = proto.CloneOf(uncovered)
 	hypothesisDigest, err := HypothesisDigest(hypothesis)
 	if err != nil {
 		t.Fatal(err)
@@ -601,7 +601,7 @@ func digestByte(value byte) []byte { return bytes.Repeat([]byte{value}, sha256.S
 func cloneEvidence(values []*roomv1.ReviewEvidenceRef) []*roomv1.ReviewEvidenceRef {
 	result := make([]*roomv1.ReviewEvidenceRef, len(values))
 	for i, value := range values {
-		result[i] = proto.Clone(value).(*roomv1.ReviewEvidenceRef)
+		result[i] = proto.CloneOf(value)
 	}
 	return result
 }

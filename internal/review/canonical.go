@@ -110,7 +110,7 @@ func normalizedHypothesis(value *roomv1.ReviewHypothesis) (*roomv1.ReviewHypothe
 	if value == nil {
 		return nil, errors.New("hypothesis is required")
 	}
-	copyValue := proto.Clone(value).(*roomv1.ReviewHypothesis)
+	copyValue := proto.CloneOf(value)
 	if copyValue.GetSource() == nil {
 		return nil, errors.New("hypothesis source is required")
 	}
@@ -175,7 +175,7 @@ func canonicalReceipt(value *roomv1.ReviewVerificationReceipt) (*roomv1.ReviewVe
 	if value == nil {
 		return nil, errors.New("verification receipt is required")
 	}
-	copyValue := proto.Clone(value).(*roomv1.ReviewVerificationReceipt)
+	copyValue := proto.CloneOf(value)
 	verifier, err := canonicalVerifier(copyValue.GetVerifier(), false)
 	if err != nil {
 		return nil, fmt.Errorf("verifier: %w", err)
@@ -221,7 +221,7 @@ func normalizedEvidence(values []*roomv1.ReviewEvidenceRef, excludeDescription b
 		if value == nil {
 			return nil, fmt.Errorf("evidence %d is required", index)
 		}
-		copyValue := proto.Clone(value).(*roomv1.ReviewEvidenceRef)
+		copyValue := proto.CloneOf(value)
 		copyValue.Id = strings.TrimSpace(copyValue.GetId())
 		if copyValue.GetId() == "" {
 			return nil, fmt.Errorf("evidence %d id is required", index)
@@ -274,7 +274,7 @@ func canonicalAnalyzer(value *roomv1.AnalyzerIdentity) (*roomv1.AnalyzerIdentity
 	if value == nil {
 		return nil, errors.New("identity is required")
 	}
-	copyValue := proto.Clone(value).(*roomv1.AnalyzerIdentity)
+	copyValue := proto.CloneOf(value)
 	copyValue.Id = strings.TrimSpace(copyValue.GetId())
 	copyValue.Version = strings.TrimSpace(copyValue.GetVersion())
 	if copyValue.GetId() == "" || copyValue.GetVersion() == "" {
@@ -334,7 +334,7 @@ func canonicalLocation(value *roomv1.SourceLocation) (*roomv1.SourceLocation, er
 	if value == nil {
 		return nil, errors.New("source location is required")
 	}
-	copyValue := proto.Clone(value).(*roomv1.SourceLocation)
+	copyValue := proto.CloneOf(value)
 	canonical, err := canonicalPath(copyValue.GetFilePath())
 	if err != nil {
 		return nil, err

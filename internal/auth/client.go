@@ -13,17 +13,21 @@ func NewHTTPClient(token string) *http.Client {
 	return NewHTTPClientWithTimeout(token, 45*time.Second)
 }
 
-func NewHTTPClientWithTimeout(token string, responseHeaderTimeout time.Duration) *http.Client {
-	if responseHeaderTimeout <= 0 {
-		responseHeaderTimeout = 45 * time.Second
+func NewHTTPClientWithTimeout(token string, timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = 45 * time.Second
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		base = &http.Transport{}
+	}
+	transport := base.Clone()
 	transport.DialContext = (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 	transport.TLSHandshakeTimeout = 5 * time.Second
-	transport.ResponseHeaderTimeout = responseHeaderTimeout
+	transport.ResponseHeaderTimeout = timeout
 	transport.ExpectContinueTimeout = time.Second
 	transport.IdleConnTimeout = 90 * time.Second
-	return &http.Client{CheckRedirect: noRedirect, Transport: bearerTransport{token: strings.TrimSpace(token), base: transport}}
+	return &http.Client{Timeout: timeout, CheckRedirect: noRedirect, Transport: bearerTransport{token: strings.TrimSpace(token), base: transport}}
 }
 
 type bearerTransport struct {

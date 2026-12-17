@@ -62,10 +62,12 @@ func TestDeixicWorkspace(t *testing.T) {
 			workspace = "unrelated"
 		case "Bearer valid":
 		default:
-			http.Error(w, "denied", 401)
+			http.Error(w, "denied", http.StatusUnauthorized)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"active": !revoked.Load(), "exp": time.Now().Add(time.Hour).Unix(), "subject": subject, "workspace_role": role, "token_type": "access", "organization_id": "team", "workspace_id": workspace, "organization_access_state": "approved", "session_id": "s", "scopes": []string{"console:read", "console:write"}, "identity_context": map[string]any{"schema_version": "identity.context.v1", "tenant": map[string]string{"membership_state": "active"}}})
+		if err := json.NewEncoder(w).Encode(map[string]any{"active": !revoked.Load(), "exp": time.Now().Add(time.Hour).Unix(), "subject": subject, "workspace_role": role, "token_type": "access", "organization_id": "team", "workspace_id": workspace, "organization_access_state": "approved", "session_id": "s", "scopes": []string{"console:read", "console:write"}, "identity_context": map[string]any{"schema_version": "identity.context.v1", "tenant": map[string]string{"membership_state": "active"}}}); err != nil {
+			t.Error(err)
+		}
 	})
 	route := sdk.DeixicPublicServiceGetClientSetupProcedure
 	mux.Handle(route, connect.NewUnaryHandler(route, func(_ context.Context, r *connect.Request[public.GetClientSetupRequest]) (*connect.Response[public.GetClientSetupResponse], error) {
@@ -88,7 +90,7 @@ func TestDeixicWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	server := httptest.NewServer(New(app.New(st), WithAuthenticator(d)))
 	defer server.Close()
 	client := agentclient.NewAuthenticated(server.URL, filepath.Join(dir, "cache"), "valid")
@@ -126,7 +128,7 @@ func TestDeixicWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 	if !stream.Receive() {
 		t.Fatal(stream.Err())
 	}
