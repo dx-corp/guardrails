@@ -1,14 +1,15 @@
 //go:build linux && semgrep_integration
 
-package main
+package semgrep
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/haasonsaas/room/internal/settings"
 )
 
 var integrationSignals = []string{
@@ -24,9 +25,9 @@ var integrationSignals = []string{
 
 func integrationPaths(t *testing.T) (string, string) {
 	t.Helper()
-	core := os.Getenv("ROOM_SEMGREP_CORE")
+	core := settings.Get("SEMGREP_CORE")
 	if core == "" {
-		t.Fatal("ROOM_SEMGREP_CORE is required")
+		t.Fatal("CODE_GUARDRAILS_SEMGREP_CORE is required")
 	}
 	core, err := filepath.Abs(core)
 	if err != nil {
@@ -36,7 +37,7 @@ func integrationPaths(t *testing.T) (string, string) {
 	if err != nil || strings.TrimSpace(string(version)) != "semgrep-core version: "+semgrepCoreVersion {
 		t.Fatalf("semgrep-core version = %q, error = %v", version, err)
 	}
-	config, err := filepath.Abs(filepath.Join("..", "..", "analyzers", "semgrep", "room.yml"))
+	config, err := filepath.Abs(filepath.Join("..", "..", "..", "analyzers", "semgrep", "room.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}

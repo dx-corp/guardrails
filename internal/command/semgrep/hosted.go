@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package semgrep
 
 import (
 	"crypto/sha256"
@@ -60,7 +60,7 @@ func hostedCheck(in io.Reader, out io.Writer) error {
 		return err
 	}
 	if dec.Decode(new(any)) != io.EOF || len(req.Diff) == 0 || len(req.Diff) > 512<<10 || len(req.Rules) == 0 {
-		return errors.New("invalid Room input")
+		return errors.New("invalid hosted check input")
 	}
 	patch, err := parseDiff([]byte(req.Diff))
 	if err != nil || strings.ContainsRune(req.Diff, 0) {
@@ -71,9 +71,9 @@ func hostedCheck(in io.Reader, out io.Writer) error {
 		return errors.New("invalid mode")
 	}
 	sum := sha256.Sum256([]byte(req.Diff))
-	identity := &roomv1.AnalyzerIdentity{Id: "room.added-lines", Version: "1"}
+	identity := &roomv1.AnalyzerIdentity{Id: "code-guardrails.added-lines", Version: "1"}
 	receipt := &roomv1.AnalyzerReceipt{Analyzer: identity, InputSha256: sum[:], Status: roomv1.AnalysisStatus_ANALYSIS_STATUS_COMPLETE}
-	rules := &roomv1.RulesetVersion{Id: "room"}
+	rules := &roomv1.RulesetVersion{Id: "code-guardrails"}
 	found := addedSignals(patch)
 	for _, rule := range catalog.Rules() {
 		if !slices.Contains(req.Rules, rule.GetId()) {

@@ -1,7 +1,7 @@
 # Rules and MCP policy
 
-Rules select typed analyzer signals. Room converts the exact legacy v1 check
-identifiers it previously shipped into typed signals during import or update;
+Rules select typed analyzer signals. Code guardrails convert the exact legacy v1 check
+identifiers they previously shipped into typed signals during import or update;
 unknown/free-form checks are rejected rather than executed as text policy.
 
 Minimal `CreateRule` JSON:
@@ -31,7 +31,7 @@ Minimal `CreateRule` JSON:
 Admin API calls require an admin bearer token:
 
 ```bash
-curl -H "Authorization: Bearer $(cat .room/admin.token)" \
+curl -H "Authorization: Bearer $(cat .code-guardrails/admin.token)" \
   -H 'content-type: application/json' \
   -d '{"author":"you","notes":"publish typed rules"}' \
   http://127.0.0.1:8787/room.v1.RuleAdminService/PublishRuleset

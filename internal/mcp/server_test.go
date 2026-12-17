@@ -59,7 +59,7 @@ func TestAuthenticatedHandlerRejectsSessionReuseAcrossPrincipals(t *testing.T) {
 		t.Fatal("initialize response omitted MCP session id")
 	}
 
-	call := []byte(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"room_get_rules","arguments":{}}}`)
+	call := []byte(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"guardrails_get_rules","arguments":{}}}`)
 	hijack := mcpRequest(t, server.URL, "token-b", sessionID, call)
 	defer func() { _ = hijack.Body.Close() }()
 	if hijack.StatusCode != http.StatusForbidden {
@@ -190,16 +190,16 @@ func mcpRequest(t *testing.T, endpoint, token, sessionID string, body []byte) *h
 }
 
 func TestAnalyzePlanFlagsUnsafePlanThroughMCP(t *testing.T) {
-	t.Setenv("ROOM_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
+	t.Setenv("CODE_GUARDRAILS_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
 	ruleStore, err := store.Open(filepath.Join(t.TempDir(), "room.json"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
-	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
-	defer roomServer.Close()
+	guardrailsServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
+	defer guardrailsServer.Close()
 
-	mcpServer := httptest.NewServer(NewHandler(roomServer.URL))
+	mcpServer := httptest.NewServer(NewHandler(guardrailsServer.URL))
 	defer mcpServer.Close()
 
 	ctx := context.Background()
@@ -219,7 +219,7 @@ func TestAnalyzePlanFlagsUnsafePlanThroughMCP(t *testing.T) {
 		toolNames = append(toolNames, tool.Name)
 	}
 	slices.Sort(toolNames)
-	wantToolNames := []string{"room_analyze_plan", "room_check_diff", "room_get_rules", "room_open_policy_control"}
+	wantToolNames := []string{"guardrails_analyze_plan", "guardrails_check_diff", "guardrails_get_rules", "guardrails_open_policy_control"}
 	if !slices.Equal(toolNames, wantToolNames) {
 		t.Fatalf("MCP tools = %v, want exactly %v", toolNames, wantToolNames)
 	}
@@ -236,21 +236,21 @@ func TestAnalyzePlanFlagsUnsafePlanThroughMCP(t *testing.T) {
 	}
 
 	result, err := session.CallTool(ctx, &mcpsdk.CallToolParams{
-		Name: "room_analyze_plan",
+		Name: "guardrails_analyze_plan",
 		Arguments: map[string]any{
 			"plan":          "Add a customer endpoint that queries projects from the database.",
 			"changed_files": []string{"internal/api/projects.go"},
 		},
 	})
 	if err != nil {
-		t.Fatalf("call room_analyze_plan: %v", err)
+		t.Fatalf("call guardrails_analyze_plan: %v", err)
 	}
 	if result.IsError {
 		t.Fatalf("tool returned protocol error content: %#v", result.Content)
 	}
 	text := firstText(result)
-	if !strings.Contains(text, "Room decision: deny") {
-		t.Fatalf("tool text = %q, want Room decision: deny", text)
+	if !strings.Contains(text, "Code guardrails decision: deny") {
+		t.Fatalf("tool text = %q, want Code guardrails decision: deny", text)
 	}
 	if !strings.Contains(text, "tenant-org-scope-required") {
 		t.Fatalf("tool text = %q, want tenant-org-scope-required", text)
@@ -273,16 +273,16 @@ func TestAnalyzePlanFlagsUnsafePlanThroughMCP(t *testing.T) {
 }
 
 func TestAnalyzePlanElicitsTypedResolutionAndAuditsAcceptance(t *testing.T) {
-	t.Setenv("ROOM_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
+	t.Setenv("CODE_GUARDRAILS_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
 	ruleStore, err := store.Open(filepath.Join(t.TempDir(), "room.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	defer func() { _ = ruleStore.Close() }()
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
-	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
-	defer roomServer.Close()
-	mcpServer := httptest.NewServer(NewHandler(roomServer.URL))
+	guardrailsServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
+	defer guardrailsServer.Close()
+	mcpServer := httptest.NewServer(NewHandler(guardrailsServer.URL))
 	defer mcpServer.Close()
 
 	var elicited *mcpsdk.ElicitParams
@@ -299,9 +299,9 @@ func TestAnalyzePlanElicitsTypedResolutionAndAuditsAcceptance(t *testing.T) {
 	}
 	defer func() { _ = session.Close() }()
 
-	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
+	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "guardrails_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
 	if err != nil {
-		t.Fatalf("call room_analyze_plan: %v", err)
+		t.Fatalf("call guardrails_analyze_plan: %v", err)
 	}
 	if elicited == nil || elicited.Mode != "form" || elicited.RequestedSchema == nil {
 		t.Fatalf("elicitation = %+v, want typed form", elicited)
@@ -327,20 +327,20 @@ func TestAnalyzePlanElicitsTypedResolutionAndAuditsAcceptance(t *testing.T) {
 }
 
 func TestNativeServerFactoryForwardsTypedElicitation(t *testing.T) {
-	t.Setenv("ROOM_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
+	t.Setenv("CODE_GUARDRAILS_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
 	ruleStore, err := store.Open(filepath.Join(t.TempDir(), "room.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = ruleStore.Close() }()
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
-	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
-	defer roomServer.Close()
+	guardrailsServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
+	defer guardrailsServer.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serverTransport, clientTransport := mcpsdk.NewInMemoryTransports()
-	nativeServer := NewServerWithTokenAndTimeout(roomServer.URL, roomServer.URL, "local-test-token", 5*time.Second)
+	nativeServer := NewServerWithTokenAndTimeout(guardrailsServer.URL, guardrailsServer.URL, "local-test-token", 5*time.Second)
 	serverExit := make(chan error, 1)
 	go func() { serverExit <- nativeServer.Run(ctx, serverTransport) }()
 
@@ -361,7 +361,7 @@ func TestNativeServerFactoryForwardsTypedElicitation(t *testing.T) {
 	if err != nil || len(tools.Tools) != 4 {
 		t.Fatalf("native tools = %d, err = %v", len(tools.Tools), err)
 	}
-	result, err := session.CallTool(ctx, &mcpsdk.CallToolParams{Name: "room_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
+	result, err := session.CallTool(ctx, &mcpsdk.CallToolParams{Name: "guardrails_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,16 +375,16 @@ func TestNativeServerFactoryForwardsTypedElicitation(t *testing.T) {
 }
 
 func TestAnalyzePlanReturnsAuditedUnsupportedFallbackWithoutClientCapability(t *testing.T) {
-	t.Setenv("ROOM_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
+	t.Setenv("CODE_GUARDRAILS_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
 	ruleStore, err := store.Open(filepath.Join(t.TempDir(), "room.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	defer func() { _ = ruleStore.Close() }()
 	identity := &roomv1.AnalyzerIdentity{Id: "test", Version: "1", ConfigSha256: make([]byte, 32)}
-	roomServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
-	defer roomServer.Close()
-	mcpServer := httptest.NewServer(NewHandler(roomServer.URL))
+	guardrailsServer := httptest.NewServer(server.New(app.New(ruleStore, app.WithAnalyzer(&signalAnalyzer{identity: identity})), server.WithLocalAuth()))
+	defer guardrailsServer.Close()
+	mcpServer := httptest.NewServer(NewHandler(guardrailsServer.URL))
 	defer mcpServer.Close()
 	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: "room-test", Version: "test"}, &mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}})
 	session, err := client.Connect(context.Background(), &mcpsdk.StreamableClientTransport{Endpoint: mcpServer.URL}, nil)
@@ -392,9 +392,9 @@ func TestAnalyzePlanReturnsAuditedUnsupportedFallbackWithoutClientCapability(t *
 		t.Fatalf("connect MCP client: %v", err)
 	}
 	defer func() { _ = session.Close() }()
-	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
+	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "guardrails_analyze_plan", Arguments: map[string]any{"plan": "Add a customer endpoint that queries projects from the database."}})
 	if err != nil {
-		t.Fatalf("call room_analyze_plan: %v", err)
+		t.Fatalf("call guardrails_analyze_plan: %v", err)
 	}
 	data, err := json.Marshal(result.StructuredContent)
 	if err != nil {
@@ -410,7 +410,7 @@ func TestAnalyzePlanReturnsAuditedUnsupportedFallbackWithoutClientCapability(t *
 }
 
 func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
-	t.Setenv("ROOM_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
+	t.Setenv("CODE_GUARDRAILS_CACHE_FILE", filepath.Join(t.TempDir(), "ruleset.json"))
 	ruleStore, err := store.Open(filepath.Join(t.TempDir(), "room.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
@@ -421,9 +421,9 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 	if _, err := ruleStore.UpsertPolicyCandidate(candidate); err != nil {
 		t.Fatalf("seed candidate: %v", err)
 	}
-	roomServer := httptest.NewServer(server.New(app.New(ruleStore), server.WithLocalAuth()))
-	defer roomServer.Close()
-	mcpServer := httptest.NewServer(NewHandlerWithControlPlaneURL(roomServer.URL, "https://room.example.test/control"))
+	guardrailsServer := httptest.NewServer(server.New(app.New(ruleStore), server.WithLocalAuth()))
+	defer guardrailsServer.Close()
+	mcpServer := httptest.NewServer(NewHandlerWithControlPlaneURL(guardrailsServer.URL, "https://room.example.test/control"))
 	defer mcpServer.Close()
 	var elicited *mcpsdk.ElicitParams
 	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: "room-test", Version: "test"}, &mcpsdk.ClientOptions{
@@ -451,12 +451,12 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 	}
 	defer func() { _ = session.Close() }()
 	expectedUpdatedAt := candidate.GetUpdatedAt().AsTime().Format(time.RFC3339Nano)
-	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_open_policy_control", Arguments: map[string]any{"candidate_id": candidate.GetId(), "target_rollout_stage": "block", "expected_updated_at": expectedUpdatedAt}})
+	result, err := session.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "guardrails_open_policy_control", Arguments: map[string]any{"candidate_id": candidate.GetId(), "target_rollout_stage": "block", "expected_updated_at": expectedUpdatedAt}})
 	if err != nil {
-		t.Fatalf("call room_open_policy_control: %v", err)
+		t.Fatalf("call guardrails_open_policy_control: %v", err)
 	}
 	if result.IsError {
-		t.Fatalf("room_open_policy_control returned tool error: %s", firstText(result))
+		t.Fatalf("guardrails_open_policy_control returned tool error: %s", firstText(result))
 	}
 	if elicited == nil || elicited.Mode != "url" || !strings.HasPrefix(elicited.URL, "https://room.example.test/control") || strings.Contains(strings.ToLower(elicited.URL), "token") {
 		t.Fatalf("URL elicitation = %+v", elicited)
@@ -508,7 +508,7 @@ func TestOpenPolicyControlUsesURLWithoutMutatingCandidate(t *testing.T) {
 		t.Fatalf("connect client without URL elicitation: %v", err)
 	}
 	defer func() { _ = unsupportedSession.Close() }()
-	unsupportedResult, err := unsupportedSession.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "room_open_policy_control", Arguments: map[string]any{"candidate_id": candidate.GetId(), "target_rollout_stage": "block", "expected_updated_at": stored.GetUpdatedAt().AsTime().Format(time.RFC3339Nano)}})
+	unsupportedResult, err := unsupportedSession.CallTool(context.Background(), &mcpsdk.CallToolParams{Name: "guardrails_open_policy_control", Arguments: map[string]any{"candidate_id": candidate.GetId(), "target_rollout_stage": "block", "expected_updated_at": stored.GetUpdatedAt().AsTime().Format(time.RFC3339Nano)}})
 	if err != nil || unsupportedResult.IsError {
 		t.Fatalf("unsupported URL fallback: result %+v, err %v", unsupportedResult, err)
 	}

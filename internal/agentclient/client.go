@@ -14,6 +14,7 @@ import (
 	roomv1 "github.com/haasonsaas/room/gen/go/room/v1"
 	"github.com/haasonsaas/room/gen/go/room/v1/roomv1connect"
 	"github.com/haasonsaas/room/internal/auth"
+	"github.com/haasonsaas/room/internal/settings"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -73,7 +74,7 @@ func NewAuthenticatedWithTimeout(serverURL, cachePath, token string, timeout tim
 }
 
 func DefaultCachePath() string {
-	if value := strings.TrimSpace(os.Getenv("ROOM_CACHE_FILE")); value != "" {
+	if value := strings.TrimSpace(settings.Get("CACHE_FILE")); value != "" {
 		return value
 	}
 	dir, err := os.UserCacheDir()
@@ -81,7 +82,7 @@ func DefaultCachePath() string {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".cache")
 	}
-	return filepath.Join(dir, "room", "ruleset.json")
+	return filepath.Join(dir, "code-guardrails", "ruleset.json")
 }
 
 func (c *Client) ActiveRuleset(ctx context.Context, contextInfo *roomv1.EvaluationContext) (*roomv1.RulesetVersion, error) {

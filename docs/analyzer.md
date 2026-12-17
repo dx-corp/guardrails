@@ -1,9 +1,9 @@
 # Analyzer contract
 
-Room launches one explicitly configured absolute executable without a shell.
+The server launches one explicitly configured absolute executable without a shell.
 The request is strict JSON on stdin and contains the analysis phase, base64 JSON
 content bytes, changed files, working directory, and SHA-256 digests for the
-input, the analyzer configuration, and—when `ROOM_ANALYZER_TOOL_FILE` is
+input, the analyzer configuration, and—when `CODE_GUARDRAILS_ANALYZER_TOOL_FILE` is
 set—the tool binary. The
 executable must return exactly one JSON object on stdout; unknown or trailing
 fields are rejected. The working directory is caller-supplied and must be
@@ -11,12 +11,12 @@ restricted by analyzers that read files.
 
 The response declares the same phase and input digest, a status, complete
 covered-signal names, and zero or more typed signals. It may also declare
-`languages` and `frameworks` detected from the analyzed artifact. Room validates,
+`languages` and `frameworks` detected from the analyzed artifact. The server validates,
 normalizes, deduplicates, and stamps those classifications onto the artifact;
 policy uses them only when the report contains a valid receipt from the configured
 analyzer. Agent-supplied classification cannot narrow a rule's scope. Every signal
 has a stable fingerprint, a confidence from 0–10000, and optional typed
-location/evidence hashes. Room—not the provider—stamps the configured analyzer
+location/evidence hashes. The server—not the provider—stamps the configured analyzer
 ID, version, configuration digest, and tool-binary digest onto accepted
 receipts.
 
@@ -29,20 +29,20 @@ Policy then returns `INDETERMINATE` unless audit-only mode was deliberately set.
 Configuration:
 
 ```bash
-ROOM_ANALYZER_EXECUTABLE=/absolute/path/to/analyzer
-ROOM_ANALYZER_ARGS='["--format","room-v1"]'
-ROOM_ANALYZER_COVERED_SIGNALS='["SIGNAL_KIND_RUST_UNSAFE_WITHOUT_SAFETY_CONTRACT","SIGNAL_KIND_RUST_PANIC_IN_REQUEST_PATH"]'
-ROOM_ANALYZER_CONFIG_FILE=/path/to/analyzer-config
-ROOM_ANALYZER_TOOL_FILE=/path/to/scanner-binary   # optional; SHA-256 bound into receipts
-ROOM_ANALYZER_ID=company.security-analyzer
-ROOM_ANALYZER_VERSION=1
-ROOM_ANALYZER_TIMEOUT=30s
+CODE_GUARDRAILS_ANALYZER_EXECUTABLE=/absolute/path/to/analyzer
+CODE_GUARDRAILS_ANALYZER_ARGS='["--format","room-v1"]'
+CODE_GUARDRAILS_ANALYZER_COVERED_SIGNALS='["SIGNAL_KIND_RUST_UNSAFE_WITHOUT_SAFETY_CONTRACT","SIGNAL_KIND_RUST_PANIC_IN_REQUEST_PATH"]'
+CODE_GUARDRAILS_ANALYZER_CONFIG_FILE=/path/to/analyzer-config
+CODE_GUARDRAILS_ANALYZER_TOOL_FILE=/path/to/scanner-binary   # optional; SHA-256 bound into receipts
+CODE_GUARDRAILS_ANALYZER_ID=company.security-analyzer
+CODE_GUARDRAILS_ANALYZER_VERSION=1
+CODE_GUARDRAILS_ANALYZER_TIMEOUT=30s
 ```
 
-`ROOM_WRITE_TIMEOUT` and every caller's `ROOM_CLIENT_TIMEOUT` must exceed the
+`CODE_GUARDRAILS_WRITE_TIMEOUT` and every caller's `CODE_GUARDRAILS_CLIENT_TIMEOUT` must exceed the
 analyzer timeout by more than five seconds. Defaults are 60 seconds for server
 writes and 45 seconds for clients, leaving room for RPC and audit persistence
-around the 30-second analyzer budget. `room-mcp` also requires its write timeout
+around the 30-second analyzer budget. `code-guardrails-mcp-http` also requires its write timeout
 to exceed its upstream client timeout by more than five seconds.
 
 Coverage is mandatory and uses exact `SignalKind` enum names. This prevents a
@@ -52,7 +52,7 @@ as indeterminate.
 
 ## Semgrep adapter
 
-`cmd/room-semgrep` runs Semgrep Community Edition against files named by a
+`cmd/code-guardrails-semgrep` runs Semgrep Community Edition against files named by a
 unified diff. It requires three absolute paths:
 
 - `--semgrep-core`: the `semgrep-core` executable included with Semgrep CE.
@@ -81,11 +81,11 @@ metadata:
 Rules are authored as YAML fragments under `analyzers/semgrep/rules`, with one
 rule per file. After editing a fragment, run `go generate ./analyzers/semgrep`
 and commit the regenerated `analyzers/semgrep/room.yml`. That generated regular
-file remains the production input passed to `cmd/room-semgrep`; Room SHA-256
-binds its exact bytes as `ROOM_ANALYZER_CONFIG_FILE`.
+file remains the production input passed to `cmd/code-guardrails-semgrep`; the server SHA-256
+binds its exact bytes as `CODE_GUARDRAILS_ANALYZER_CONFIG_FILE`.
 
 Pass every metadata signal through a repeated `--covered-signal` argument and
-list the same signals in `ROOM_ANALYZER_COVERED_SIGNALS`. A finding that names an
+list the same signals in `CODE_GUARDRAILS_ANALYZER_COVERED_SIGNALS`. A finding that names an
 undeclared signal or an invalid confidence produces a failed receipt. Findings
 without `room_signal` metadata are ignored.
 
@@ -111,7 +111,7 @@ rules, a finding is retained when the added lines intersect either the reported
 sink or a source/intermediate location in the core's dataflow trace.
 
 Upgrading `semgrep-core` means: bump `semgrepCoreVersion` in
-`cmd/room-semgrep/main.go`, the `semgrep==` pin, and the `-version` assertion
+`internal/command/semgrep/main.go`, the `semgrep==` pin, and the `-version` assertion
 in `.github/workflows/ci.yml`, then rerun the integration suite. A version
 mismatch or a change to the core's private target-manifest or dataflow-trace
 schema fails closed.
@@ -124,21 +124,21 @@ not model safety-comment absence, public-library API boundaries, or validation
 across definitions.
 
 ```bash
-go build -o ~/.local/bin/room-semgrep ./cmd/room-semgrep
+go build -o ~/.local/bin/code-guardrails-semgrep ./cmd/code-guardrails-semgrep
 
-ROOM_ANALYZER_EXECUTABLE="$HOME/.local/bin/room-semgrep"
-ROOM_ANALYZER_ARGS='["--semgrep-core","/absolute/path/to/semgrep-core","--config","/absolute/path/to/room/analyzers/semgrep/room.yml","--repository-root","/srv/repos/my-repository","--covered-signal","SIGNAL_KIND_SECRET_LITERAL","--covered-signal","SIGNAL_KIND_DYNAMIC_SQL_WITH_UNTRUSTED_INPUT","--covered-signal","SIGNAL_KIND_UNTRUSTED_OUTBOUND_DESTINATION","--covered-signal","SIGNAL_KIND_RUST_PANIC_IN_REQUEST_PATH","--covered-signal","SIGNAL_KIND_RUST_COMMAND_WITH_UNTRUSTED_ARGUMENT","--covered-signal","SIGNAL_KIND_RUST_WEAK_RNG_FOR_SECRET","--covered-signal","SIGNAL_KIND_RUST_UNTRUSTED_PATH","--covered-signal","SIGNAL_KIND_RUST_BLOCKING_LOCK_ACROSS_AWAIT"]'
-ROOM_ANALYZER_CONFIG_FILE=/absolute/path/to/room/analyzers/semgrep/room.yml
-ROOM_ANALYZER_TOOL_FILE=/absolute/path/to/semgrep-core
-ROOM_ANALYZER_COVERED_SIGNALS='["SIGNAL_KIND_SECRET_LITERAL","SIGNAL_KIND_DYNAMIC_SQL_WITH_UNTRUSTED_INPUT","SIGNAL_KIND_UNTRUSTED_OUTBOUND_DESTINATION","SIGNAL_KIND_RUST_PANIC_IN_REQUEST_PATH","SIGNAL_KIND_RUST_COMMAND_WITH_UNTRUSTED_ARGUMENT","SIGNAL_KIND_RUST_WEAK_RNG_FOR_SECRET","SIGNAL_KIND_RUST_UNTRUSTED_PATH","SIGNAL_KIND_RUST_BLOCKING_LOCK_ACROSS_AWAIT"]'
-ROOM_ANALYZER_ID=room.semgrep
-ROOM_ANALYZER_VERSION=1
+CODE_GUARDRAILS_ANALYZER_EXECUTABLE="$HOME/.local/bin/code-guardrails-semgrep"
+CODE_GUARDRAILS_ANALYZER_ARGS='["--semgrep-core","/absolute/path/to/semgrep-core","--config","/absolute/path/to/code-guardrails/analyzers/semgrep/room.yml","--repository-root","/srv/repos/my-repository","--covered-signal","SIGNAL_KIND_SECRET_LITERAL","--covered-signal","SIGNAL_KIND_DYNAMIC_SQL_WITH_UNTRUSTED_INPUT","--covered-signal","SIGNAL_KIND_UNTRUSTED_OUTBOUND_DESTINATION","--covered-signal","SIGNAL_KIND_RUST_PANIC_IN_REQUEST_PATH","--covered-signal","SIGNAL_KIND_RUST_COMMAND_WITH_UNTRUSTED_ARGUMENT","--covered-signal","SIGNAL_KIND_RUST_WEAK_RNG_FOR_SECRET","--covered-signal","SIGNAL_KIND_RUST_UNTRUSTED_PATH","--covered-signal","SIGNAL_KIND_RUST_BLOCKING_LOCK_ACROSS_AWAIT"]'
+CODE_GUARDRAILS_ANALYZER_CONFIG_FILE=/absolute/path/to/code-guardrails/analyzers/semgrep/room.yml
+CODE_GUARDRAILS_ANALYZER_TOOL_FILE=/absolute/path/to/semgrep-core
+CODE_GUARDRAILS_ANALYZER_COVERED_SIGNALS='["SIGNAL_KIND_SECRET_LITERAL","SIGNAL_KIND_DYNAMIC_SQL_WITH_UNTRUSTED_INPUT","SIGNAL_KIND_UNTRUSTED_OUTBOUND_DESTINATION","SIGNAL_KIND_RUST_PANIC_IN_REQUEST_PATH","SIGNAL_KIND_RUST_COMMAND_WITH_UNTRUSTED_ARGUMENT","SIGNAL_KIND_RUST_WEAK_RNG_FOR_SECRET","SIGNAL_KIND_RUST_UNTRUSTED_PATH","SIGNAL_KIND_RUST_BLOCKING_LOCK_ACROSS_AWAIT"]'
+CODE_GUARDRAILS_ANALYZER_ID=room.semgrep
+CODE_GUARDRAILS_ANALYZER_VERSION=1
 ```
 
-`ROOM_ANALYZER_CONFIG_FILE` binds the rules file contents to Room's analyzer
-identity, and `ROOM_ANALYZER_TOOL_FILE` binds the `semgrep-core` binary the
+`CODE_GUARDRAILS_ANALYZER_CONFIG_FILE` binds the rules file contents to the analyzer
+identity, and `CODE_GUARDRAILS_ANALYZER_TOOL_FILE` binds the `semgrep-core` binary the
 same way. The setting is optional in the analyzer contract, but the stock
-`room-semgrep` adapter requires it: without a digest, every diff request fails
+`code-guardrails-semgrep` adapter requires it: without a digest, every diff request fails
 with `tool_digest_mismatch`. The adapter resolves the tool path at
 startup—pipx-style symlinked installs work—hashes the resolved binary once,
 and re-resolves it on every diff request; a binary that changed since startup

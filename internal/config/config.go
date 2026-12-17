@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/haasonsaas/room/internal/settings"
 )
 
 type Config struct {
@@ -48,42 +50,42 @@ type Config struct {
 }
 
 func Load() Config {
-	serverURL := envOr("ROOM_SERVER_URL", "http://127.0.0.1:8787")
-	analyzerArgs, analyzerArgsValid := jsonStringSlice(os.Getenv("ROOM_ANALYZER_ARGS"))
-	analyzerSignals, analyzerSignalsValid := jsonStringSlice(os.Getenv("ROOM_ANALYZER_COVERED_SIGNALS"))
-	analyzerTimeout, analyzerTimeoutValid := envDuration("ROOM_ANALYZER_TIMEOUT", 30*time.Second)
-	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ROOM_AUTH_MODE")))
+	serverURL := envOr("SERVER_URL", "http://127.0.0.1:8787")
+	analyzerArgs, analyzerArgsValid := jsonStringSlice(settings.Get("ANALYZER_ARGS"))
+	analyzerSignals, analyzerSignalsValid := jsonStringSlice(settings.Get("ANALYZER_COVERED_SIGNALS"))
+	analyzerTimeout, analyzerTimeoutValid := envDuration("ANALYZER_TIMEOUT", 30*time.Second)
+	mode := strings.ToLower(strings.TrimSpace(settings.Get("AUTH_MODE")))
 	authDisabled, authModeValid := authMode(mode)
-	auditOnly, auditOnlyValid := envBool("ROOM_AUDIT_ONLY", false)
-	readTimeout, readTimeoutValid := envDuration("ROOM_READ_TIMEOUT", 15*time.Second)
-	writeTimeout, writeTimeoutValid := envDuration("ROOM_WRITE_TIMEOUT", 60*time.Second)
-	idleTimeout, idleTimeoutValid := envDuration("ROOM_IDLE_TIMEOUT", 60*time.Second)
-	clientTimeout, clientTimeoutValid := envDuration("ROOM_CLIENT_TIMEOUT", 45*time.Second)
-	maxBodyBytes, maxBodyBytesValid := envInt64("ROOM_MAX_BODY_BYTES", 4<<20)
+	auditOnly, auditOnlyValid := envBool("AUDIT_ONLY", false)
+	readTimeout, readTimeoutValid := envDuration("READ_TIMEOUT", 15*time.Second)
+	writeTimeout, writeTimeoutValid := envDuration("WRITE_TIMEOUT", 60*time.Second)
+	idleTimeout, idleTimeoutValid := envDuration("IDLE_TIMEOUT", 60*time.Second)
+	clientTimeout, clientTimeoutValid := envDuration("CLIENT_TIMEOUT", 45*time.Second)
+	maxBodyBytes, maxBodyBytesValid := envInt64("MAX_BODY_BYTES", 4<<20)
 	cfg := Config{
-		Addr:                 envOr("ROOM_ADDR", "127.0.0.1:8787"),
-		MCPAddr:              envOr("ROOM_MCP_ADDR", "127.0.0.1:8788"),
-		DataFile:             envOr("ROOM_DATA_FILE", "room-data.json"),
+		Addr:                 envOr("ADDR", "127.0.0.1:8787"),
+		MCPAddr:              envOr("MCP_ADDR", "127.0.0.1:8788"),
+		DataFile:             envOr("DATA_FILE", "room-data.json"),
 		ServerURL:            serverURL,
-		ControlPlaneURL:      envOr("ROOM_CONTROL_PLANE_URL", serverURL),
-		CredentialFile:       envOr("ROOM_CREDENTIAL_FILE", "room-credentials.json"),
+		ControlPlaneURL:      envOr("CONTROL_PLANE_URL", serverURL),
+		CredentialFile:       envOr("CREDENTIAL_FILE", "room-credentials.json"),
 		AuthDisabled:         authDisabled,
 		Deixic:               mode == "deixic",
-		TokenFile:            strings.TrimSpace(os.Getenv("ROOM_TOKEN_FILE")),
-		AnalyzerID:           envOr("ROOM_ANALYZER_ID", "room.external"),
-		AnalyzerVersion:      envOr("ROOM_ANALYZER_VERSION", "1"),
-		AnalyzerExecutable:   strings.TrimSpace(os.Getenv("ROOM_ANALYZER_EXECUTABLE")),
+		TokenFile:            strings.TrimSpace(settings.Get("TOKEN_FILE")),
+		AnalyzerID:           envOr("ANALYZER_ID", "room.external"),
+		AnalyzerVersion:      envOr("ANALYZER_VERSION", "1"),
+		AnalyzerExecutable:   strings.TrimSpace(settings.Get("ANALYZER_EXECUTABLE")),
 		AnalyzerArgs:         analyzerArgs,
 		AnalyzerArgsValid:    analyzerArgsValid,
 		AnalyzerSignals:      analyzerSignals,
 		AnalyzerSignalsValid: analyzerSignalsValid,
-		AnalyzerConfigFile:   strings.TrimSpace(os.Getenv("ROOM_ANALYZER_CONFIG_FILE")),
-		AnalyzerToolFile:     strings.TrimSpace(os.Getenv("ROOM_ANALYZER_TOOL_FILE")),
+		AnalyzerConfigFile:   strings.TrimSpace(settings.Get("ANALYZER_CONFIG_FILE")),
+		AnalyzerToolFile:     strings.TrimSpace(settings.Get("ANALYZER_TOOL_FILE")),
 		AnalyzerTimeout:      analyzerTimeout,
 		AnalyzerTimeoutValid: analyzerTimeoutValid,
 		AuditOnly:            auditOnly,
-		TLSCertFile:          strings.TrimSpace(os.Getenv("ROOM_TLS_CERT_FILE")),
-		TLSKeyFile:           strings.TrimSpace(os.Getenv("ROOM_TLS_KEY_FILE")),
+		TLSCertFile:          strings.TrimSpace(settings.Get("TLS_CERT_FILE")),
+		TLSKeyFile:           strings.TrimSpace(settings.Get("TLS_KEY_FILE")),
 		ReadTimeout:          readTimeout,
 		WriteTimeout:         writeTimeout,
 		IdleTimeout:          idleTimeout,
@@ -91,25 +93,25 @@ func Load() Config {
 		MaxBodyBytes:         maxBodyBytes,
 	}
 	if !authModeValid {
-		cfg.commonParseErrors = append(cfg.commonParseErrors, "ROOM_AUTH_MODE must be required, deixic or disabled")
+		cfg.commonParseErrors = append(cfg.commonParseErrors, "CODE_GUARDRAILS_AUTH_MODE must be required, deixic or disabled")
 	}
 	if !readTimeoutValid {
-		cfg.serverParseErrors = append(cfg.serverParseErrors, "ROOM_READ_TIMEOUT must be a duration")
+		cfg.serverParseErrors = append(cfg.serverParseErrors, "CODE_GUARDRAILS_READ_TIMEOUT must be a duration")
 	}
 	if !writeTimeoutValid {
-		cfg.serverParseErrors = append(cfg.serverParseErrors, "ROOM_WRITE_TIMEOUT must be a duration")
+		cfg.serverParseErrors = append(cfg.serverParseErrors, "CODE_GUARDRAILS_WRITE_TIMEOUT must be a duration")
 	}
 	if !idleTimeoutValid {
-		cfg.serverParseErrors = append(cfg.serverParseErrors, "ROOM_IDLE_TIMEOUT must be a duration")
+		cfg.serverParseErrors = append(cfg.serverParseErrors, "CODE_GUARDRAILS_IDLE_TIMEOUT must be a duration")
 	}
 	if !maxBodyBytesValid {
-		cfg.serverParseErrors = append(cfg.serverParseErrors, "ROOM_MAX_BODY_BYTES must be an integer")
+		cfg.serverParseErrors = append(cfg.serverParseErrors, "CODE_GUARDRAILS_MAX_BODY_BYTES must be an integer")
 	}
 	if !clientTimeoutValid {
-		cfg.clientParseErrors = append(cfg.clientParseErrors, "ROOM_CLIENT_TIMEOUT must be a duration")
+		cfg.clientParseErrors = append(cfg.clientParseErrors, "CODE_GUARDRAILS_CLIENT_TIMEOUT must be a duration")
 	}
 	if !auditOnlyValid {
-		cfg.daemonParseErrors = append(cfg.daemonParseErrors, "ROOM_AUDIT_ONLY must be a boolean")
+		cfg.daemonParseErrors = append(cfg.daemonParseErrors, "CODE_GUARDRAILS_AUDIT_ONLY must be a boolean")
 	}
 	return cfg
 }
@@ -126,10 +128,10 @@ func (c Config) ValidateServerAt(address string) error {
 		return errors.New(strings.Join(c.serverParseErrors, "; "))
 	}
 	if c.AuthDisabled && !isLoopbackAddress(address) {
-		return errors.New("ROOM_AUTH_MODE=disabled is permitted only on a loopback listener")
+		return errors.New("CODE_GUARDRAILS_AUTH_MODE=disabled is permitted only on a loopback listener")
 	}
 	if !c.AuthDisabled && !isLoopbackAddress(address) && (c.TLSCertFile == "" || c.TLSKeyFile == "") {
-		return errors.New("non-loopback authenticated listeners require ROOM_TLS_CERT_FILE and ROOM_TLS_KEY_FILE")
+		return errors.New("non-loopback authenticated listeners require CODE_GUARDRAILS_TLS_CERT_FILE and CODE_GUARDRAILS_TLS_KEY_FILE")
 	}
 	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
 		return errors.New("both TLS certificate and key are required")
@@ -145,14 +147,14 @@ func (c Config) ValidateDaemon() error {
 		return errors.New(strings.Join(c.daemonParseErrors, "; "))
 	}
 	if c.AnalyzerExecutable != "" && c.WriteTimeout <= c.AnalyzerTimeout+5*time.Second {
-		return errors.New("ROOM_WRITE_TIMEOUT must exceed ROOM_ANALYZER_TIMEOUT by more than 5s")
+		return errors.New("CODE_GUARDRAILS_WRITE_TIMEOUT must exceed CODE_GUARDRAILS_ANALYZER_TIMEOUT by more than 5s")
 	}
 	return nil
 }
 
 func (c Config) ValidateMCPServer() error {
 	if c.WriteTimeout <= c.ClientTimeout+5*time.Second {
-		return errors.New("ROOM_WRITE_TIMEOUT must exceed ROOM_CLIENT_TIMEOUT by more than 5s for room-mcp")
+		return errors.New("CODE_GUARDRAILS_WRITE_TIMEOUT must exceed CODE_GUARDRAILS_CLIENT_TIMEOUT by more than 5s for code-guardrails-mcp-http")
 	}
 	return c.ValidateMCPControlPlane()
 }
@@ -160,29 +162,29 @@ func (c Config) ValidateMCPServer() error {
 func (c Config) ValidateMCPControlPlane() error {
 	parsed, err := url.Parse(c.ControlPlaneURL)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return errors.New("ROOM_CONTROL_PLANE_URL must be an absolute URL")
+		return errors.New("CODE_GUARDRAILS_CONTROL_PLANE_URL must be an absolute URL")
 	}
 	if parsed.User != nil {
-		return errors.New("ROOM_CONTROL_PLANE_URL must not contain userinfo")
+		return errors.New("CODE_GUARDRAILS_CONTROL_PLANE_URL must not contain userinfo")
 	}
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
-		return errors.New("ROOM_CONTROL_PLANE_URL must not contain a query or fragment")
+		return errors.New("CODE_GUARDRAILS_CONTROL_PLANE_URL must not contain a query or fragment")
 	}
 	if parsed.Scheme != "https" && (parsed.Scheme != "http" || !isLoopbackHost(parsed.Hostname())) {
-		return errors.New("ROOM_CONTROL_PLANE_URL must use HTTPS unless it targets loopback")
+		return errors.New("CODE_GUARDRAILS_CONTROL_PLANE_URL must use HTTPS unless it targets loopback")
 	}
 	return nil
 }
 
 func (c Config) ValidateAnalyzer() error {
 	if c.AnalyzerExecutable != "" && !c.AnalyzerArgsValid {
-		return errors.New("ROOM_ANALYZER_ARGS must be a JSON array of strings")
+		return errors.New("CODE_GUARDRAILS_ANALYZER_ARGS must be a JSON array of strings")
 	}
 	if c.AnalyzerExecutable != "" && (!c.AnalyzerSignalsValid || len(c.AnalyzerSignals) == 0) {
-		return errors.New("ROOM_ANALYZER_COVERED_SIGNALS must be a non-empty JSON array of signal enum names")
+		return errors.New("CODE_GUARDRAILS_ANALYZER_COVERED_SIGNALS must be a non-empty JSON array of signal enum names")
 	}
 	if c.AnalyzerExecutable != "" && (!c.AnalyzerTimeoutValid || c.AnalyzerTimeout <= 0) {
-		return errors.New("ROOM_ANALYZER_TIMEOUT must be a positive duration")
+		return errors.New("CODE_GUARDRAILS_ANALYZER_TIMEOUT must be a positive duration")
 	}
 	return nil
 }
@@ -195,34 +197,34 @@ func (c Config) ValidateClient() error {
 		return errors.New(strings.Join(c.clientParseErrors, "; "))
 	}
 	if c.ClientTimeout <= 0 {
-		return errors.New("ROOM_CLIENT_TIMEOUT must be positive")
+		return errors.New("CODE_GUARDRAILS_CLIENT_TIMEOUT must be positive")
 	}
 	if c.ClientTimeout <= c.AnalyzerTimeout+5*time.Second {
-		return errors.New("ROOM_CLIENT_TIMEOUT must exceed ROOM_ANALYZER_TIMEOUT by more than 5s")
+		return errors.New("CODE_GUARDRAILS_CLIENT_TIMEOUT must exceed CODE_GUARDRAILS_ANALYZER_TIMEOUT by more than 5s")
 	}
 	parsed, err := url.Parse(c.ServerURL)
 	if err != nil || parsed.Host == "" {
-		return errors.New("ROOM_SERVER_URL must be an absolute URL")
+		return errors.New("CODE_GUARDRAILS_SERVER_URL must be an absolute URL")
 	}
 	if !c.AuthDisabled && parsed.Scheme != "https" && !isLoopbackHost(parsed.Hostname()) {
-		return errors.New("authenticated remote Room URLs must use HTTPS")
+		return errors.New("authenticated remote code guardrails URLs must use HTTPS")
 	}
 	return nil
 }
 
 func LoadToken(path string) (string, error) {
-	if value := strings.TrimSpace(os.Getenv("ROOM_TOKEN")); value != "" {
+	if value := strings.TrimSpace(settings.Get("TOKEN")); value != "" {
 		return value, nil
 	}
 	if strings.TrimSpace(path) == "" {
-		return "", errors.New("ROOM_TOKEN_FILE or ROOM_TOKEN is required")
+		return "", errors.New("CODE_GUARDRAILS_TOKEN_FILE or CODE_GUARDRAILS_TOKEN is required")
 	}
 	return LoadTokenFile(path)
 }
 
 func LoadTokenFile(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
-		return "", errors.New("ROOM_TOKEN_FILE is required")
+		return "", errors.New("CODE_GUARDRAILS_TOKEN_FILE is required")
 	}
 	file, err := os.Open(path)
 	if err != nil {
@@ -275,7 +277,7 @@ func jsonStringSlice(value string) ([]string, bool) {
 }
 
 func envOr(key, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+	if value := strings.TrimSpace(settings.Get(key)); value != "" {
 		return value
 	}
 	return fallback
@@ -293,7 +295,7 @@ func authMode(value string) (bool, bool) {
 }
 
 func envBool(key string, fallback bool) (bool, bool) {
-	value := strings.TrimSpace(os.Getenv(key))
+	value := strings.TrimSpace(settings.Get(key))
 	if value == "" {
 		return fallback, true
 	}
@@ -305,7 +307,7 @@ func envBool(key string, fallback bool) (bool, bool) {
 }
 
 func envDuration(key string, fallback time.Duration) (time.Duration, bool) {
-	value := strings.TrimSpace(os.Getenv(key))
+	value := strings.TrimSpace(settings.Get(key))
 	if value == "" {
 		return fallback, true
 	}
@@ -317,7 +319,7 @@ func envDuration(key string, fallback time.Duration) (time.Duration, bool) {
 }
 
 func envInt64(key string, fallback int64) (int64, bool) {
-	value := strings.TrimSpace(os.Getenv(key))
+	value := strings.TrimSpace(settings.Get(key))
 	if value == "" {
 		return fallback, true
 	}

@@ -5,9 +5,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "roomctl hook prompt",
+            "command": "code-guardrails hook prompt",
             "timeout": 50,
-            "statusMessage": "Checking Room guardrails"
+            "statusMessage": "Checking code guardrails"
           }
         ]
       }
@@ -18,9 +18,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "roomctl hook pre-tool",
+            "command": "code-guardrails hook pre-tool",
             "timeout": 50,
-            "statusMessage": "Checking Room guardrails"
+            "statusMessage": "Checking code guardrails"
           }
         ]
       }
@@ -31,9 +31,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "roomctl hook post-tool",
+            "command": "code-guardrails hook post-tool",
             "timeout": 50,
-            "statusMessage": "Checking Room diff guardrails"
+            "statusMessage": "Checking code guardrails on the diff"
           }
         ]
       }

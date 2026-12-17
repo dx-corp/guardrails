@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -37,7 +37,7 @@ func TestPromptIndeterminateBlocks(t *testing.T) {
 }
 
 func TestPostToolFailureFailsClosedWithLifecycleNeutralBlock(t *testing.T) {
-	t.Setenv("ROOM_HOOK_FAIL_OPEN", "false")
+	t.Setenv("CODE_GUARDRAILS_HOOK_FAIL_OPEN", "false")
 	output := captureJSON(t, func() error { return hookFailure("post-tool", errors.New("offline")) })
 	if output["decision"] != "block" {
 		t.Fatalf("output = %#v", output)
@@ -76,7 +76,7 @@ func TestTypedMCPInvocationDoesNotInferFromDisplayToolName(t *testing.T) {
 }
 
 func TestMCPPreToolFailsClosedWithoutTypedMetadata(t *testing.T) {
-	t.Setenv("ROOM_HOOK_FAIL_OPEN", "false")
+	t.Setenv("CODE_GUARDRAILS_HOOK_FAIL_OPEN", "false")
 	output := captureJSON(t, func() error {
 		handled, err := enforceMCPPreTool(context.Background(), nil, &roomv1.EvaluationContext{}, map[string]any{"tool_name": "opaque-display-name"})
 		if !handled {
