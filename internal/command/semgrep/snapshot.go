@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package semgrep
 
 import (
 	"bytes"
@@ -57,7 +57,7 @@ func (a *adapter) createSnapshot(request analyzerRequest, artifact diffArtifact)
 	if !strings.EqualFold(request.ConfigSHA256, hex.EncodeToString(configDigest[:])) {
 		return snapshot{}, errors.New("Semgrep config digest changed")
 	}
-	temporary, err := os.MkdirTemp("", "room-semgrep-*")
+	temporary, err := os.MkdirTemp("", "code-guardrails-semgrep-*")
 	if err != nil {
 		return snapshot{}, err
 	}

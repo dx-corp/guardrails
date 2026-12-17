@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package semgrep
 
 import (
 	"context"
@@ -103,7 +103,7 @@ func validateRuleCoverage(config []byte, covered map[string]bool) error {
 		}
 		confidence, ok := yamlConfidence(rule.Metadata["room_confidence_basis_points"])
 		if !ok || confidence == 0 || confidence > 10000 {
-			return fmt.Errorf("Semgrep rule %q has invalid Room confidence", rule.ID)
+			return fmt.Errorf("Semgrep rule %q has invalid room_confidence_basis_points", rule.ID)
 		}
 		implemented[signal] = true
 	}

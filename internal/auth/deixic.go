@@ -20,7 +20,7 @@ import (
 
 const platformOrigin = "https://app.deixic.com"
 
-// A self-hosted Room database belongs to one workspace. Local grants can
+// A self-hosted Code Guardrails database belongs to one workspace. Local grants can
 // narrow a live Identity decision, never authorize a bearer on their own.
 type bindings struct {
 	Organization string `json:"organization_id"`
@@ -110,7 +110,7 @@ func (b bindings) principal(subject string) (Principal, error) {
 			}
 			p.Scope.WorkspaceID = b.Workspace
 		}
-		// Platform subjects can contain characters outside Room's token ID alphabet.
+		// Platform subjects can contain characters outside the token ID alphabet.
 		// Use a stable non-secret identifier for audit and MCP session isolation.
 		data, err := json.Marshal([]any{b.Organization, b.Workspace, subject, p.Role, p.Scope})
 		if err != nil {

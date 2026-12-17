@@ -38,7 +38,7 @@ func TestManagedTransport(t *testing.T) {
 		}
 		var body string
 		switch req.URL.String() {
-		case origin + "GetRoomGuardrails":
+		case origin + "GetCodeGuardrails":
 			if strings.Contains(string(raw), diff) {
 				t.Fatal("unexpected content in policy read")
 			}
@@ -47,7 +47,7 @@ func TestManagedTransport(t *testing.T) {
 				policy += "\x30\x01"
 			}
 			body = field(1, policy)
-		case origin + "EvaluateRoomDiff":
+		case origin + "EvaluateCodeGuardrailDiff":
 			if m.first(4) == "" || m.first(5) != diff {
 				t.Fatal("missing key or diff")
 			}
@@ -82,7 +82,7 @@ func TestManagedTransport(t *testing.T) {
 }
 
 func TestExplicitStandalone(t *testing.T) {
-	t.Setenv("ROOM_SERVER_URL", "http://127.0.0.1:8787")
+	t.Setenv("CODE_GUARDRAILS_SERVER_URL", "http://127.0.0.1:8787")
 	if Default() {
 		t.Fatal("standalone configuration ignored")
 	}

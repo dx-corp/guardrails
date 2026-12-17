@@ -21,7 +21,7 @@ func TestValidateServerRequiresExplicitAnalyzerCoverage(t *testing.T) {
 }
 
 func TestLoadParsesAnalyzerCoverage(t *testing.T) {
-	t.Setenv("ROOM_ANALYZER_COVERED_SIGNALS", `["SIGNAL_KIND_RUST_UNSAFE_WITHOUT_SAFETY_CONTRACT"]`)
+	t.Setenv("CODE_GUARDRAILS_ANALYZER_COVERED_SIGNALS", `["SIGNAL_KIND_RUST_UNSAFE_WITHOUT_SAFETY_CONTRACT"]`)
 	cfg := Load()
 	if !cfg.AnalyzerSignalsValid || len(cfg.AnalyzerSignals) != 1 || cfg.AnalyzerSignals[0] != "SIGNAL_KIND_RUST_UNSAFE_WITHOUT_SAFETY_CONTRACT" {
 		t.Fatalf("analyzer signals = %#v, valid = %v", cfg.AnalyzerSignals, cfg.AnalyzerSignalsValid)
@@ -29,7 +29,7 @@ func TestLoadParsesAnalyzerCoverage(t *testing.T) {
 }
 
 func TestLoadRetainsLegacyDefaultStorePath(t *testing.T) {
-	t.Setenv("ROOM_DATA_FILE", "")
+	t.Setenv("CODE_GUARDRAILS_DATA_FILE", "")
 	if got := Load().DataFile; got != "room-data.json" {
 		t.Fatalf("default data file = %q, want room-data.json for in-place upgrade", got)
 	}
@@ -73,9 +73,9 @@ func TestValidateClientRequiresHTTPSForRemoteAuth(t *testing.T) {
 }
 
 func TestLoadRejectsMalformedServerReliabilitySettings(t *testing.T) {
-	for _, key := range []string{"ROOM_AUTH_MODE", "ROOM_READ_TIMEOUT", "ROOM_WRITE_TIMEOUT", "ROOM_IDLE_TIMEOUT", "ROOM_MAX_BODY_BYTES"} {
+	for _, key := range []string{"CODE_GUARDRAILS_AUTH_MODE", "CODE_GUARDRAILS_READ_TIMEOUT", "CODE_GUARDRAILS_WRITE_TIMEOUT", "CODE_GUARDRAILS_IDLE_TIMEOUT", "CODE_GUARDRAILS_MAX_BODY_BYTES"} {
 		t.Run(key, func(t *testing.T) {
-			for _, clear := range []string{"ROOM_AUTH_MODE", "ROOM_READ_TIMEOUT", "ROOM_WRITE_TIMEOUT", "ROOM_IDLE_TIMEOUT", "ROOM_MAX_BODY_BYTES"} {
+			for _, clear := range []string{"CODE_GUARDRAILS_AUTH_MODE", "CODE_GUARDRAILS_READ_TIMEOUT", "CODE_GUARDRAILS_WRITE_TIMEOUT", "CODE_GUARDRAILS_IDLE_TIMEOUT", "CODE_GUARDRAILS_MAX_BODY_BYTES"} {
 				t.Setenv(clear, "")
 			}
 			t.Setenv(key, "not-valid")
@@ -87,9 +87,9 @@ func TestLoadRejectsMalformedServerReliabilitySettings(t *testing.T) {
 }
 
 func TestLoadRejectsMalformedClientTimeout(t *testing.T) {
-	t.Setenv("ROOM_CLIENT_TIMEOUT", "not-valid")
+	t.Setenv("CODE_GUARDRAILS_CLIENT_TIMEOUT", "not-valid")
 	if err := Load().ValidateClient(); err == nil {
-		t.Fatal("expected malformed ROOM_CLIENT_TIMEOUT to fail")
+		t.Fatal("expected malformed CODE_GUARDRAILS_CLIENT_TIMEOUT to fail")
 	}
 }
 
@@ -136,7 +136,7 @@ func TestValidateMCPServerRequiresSecureFixedControlPlaneURL(t *testing.T) {
 }
 
 func TestValidateMCPControlPlaneIgnoresHTTPWriteDeadline(t *testing.T) {
-	t.Setenv("ROOM_CLIENT_TIMEOUT", "10m")
+	t.Setenv("CODE_GUARDRAILS_CLIENT_TIMEOUT", "10m")
 	cfg := Load()
 	if err := cfg.ValidateMCPControlPlane(); err != nil {
 		t.Fatalf("stdio-appropriate MCP validation rejected long client timeout: %v", err)
@@ -147,22 +147,22 @@ func TestValidateMCPControlPlaneIgnoresHTTPWriteDeadline(t *testing.T) {
 }
 
 func TestLoadDefaultsControlPlaneURLToServerURL(t *testing.T) {
-	t.Setenv("ROOM_SERVER_URL", "http://127.0.0.1:9876")
-	t.Setenv("ROOM_CONTROL_PLANE_URL", "")
+	t.Setenv("CODE_GUARDRAILS_SERVER_URL", "http://127.0.0.1:9876")
+	t.Setenv("CODE_GUARDRAILS_CONTROL_PLANE_URL", "")
 	if got := Load().ControlPlaneURL; got != "http://127.0.0.1:9876" {
 		t.Fatalf("control plane URL = %q", got)
 	}
 }
 
 func TestLoadRejectsMalformedAuditOnly(t *testing.T) {
-	t.Setenv("ROOM_AUDIT_ONLY", "not-valid")
+	t.Setenv("CODE_GUARDRAILS_AUDIT_ONLY", "not-valid")
 	if err := Load().ValidateDaemon(); err == nil {
-		t.Fatal("expected malformed ROOM_AUDIT_ONLY to fail")
+		t.Fatal("expected malformed CODE_GUARDRAILS_AUDIT_ONLY to fail")
 	}
 }
 
 func TestLoadTokenRequiresPrivateFile(t *testing.T) {
-	t.Setenv("ROOM_TOKEN", "")
+	t.Setenv("CODE_GUARDRAILS_TOKEN", "")
 	path := filepath.Join(t.TempDir(), "token")
 	if err := os.WriteFile(path, []byte("secret\n"), 0o644); err != nil {
 		t.Fatalf("write token: %v", err)
@@ -178,8 +178,8 @@ func TestLoadTokenRequiresPrivateFile(t *testing.T) {
 	}
 }
 
-func TestLoadTokenFileIgnoresRoomToken(t *testing.T) {
-	t.Setenv("ROOM_TOKEN", "inherited-token")
+func TestLoadTokenFileIgnoresInlineToken(t *testing.T) {
+	t.Setenv("CODE_GUARDRAILS_TOKEN", "inherited-token")
 	path := filepath.Join(t.TempDir(), "token")
 	if err := os.WriteFile(path, []byte("file-token\n"), 0o600); err != nil {
 		t.Fatalf("write token: %v", err)

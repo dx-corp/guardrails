@@ -1,6 +1,6 @@
 //go:build linux && semgrep_integration
 
-package main
+package semgrep
 
 import (
 	"fmt"

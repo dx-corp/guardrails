@@ -1,4 +1,4 @@
-// Package catalog defines the rules shared by standalone and hosted Room.
+// Package catalog defines the rules shared by standalone and hosted Code Guardrails.
 package catalog
 
 import (

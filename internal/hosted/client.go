@@ -1,4 +1,4 @@
-// Package hosted is the repository-scoped Room client for the managed Deixic API.
+// Package hosted is the repository-scoped client for Code Guardrails in the managed Deixic API.
 package hosted
 
 import (
@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -20,6 +19,8 @@ import (
 	"unicode/utf8"
 
 	"google.golang.org/protobuf/encoding/protowire"
+
+	"github.com/haasonsaas/room/internal/settings"
 )
 
 const origin = "https://app.deixic.com/deixic.v1.DeixicService/"
@@ -27,8 +28,8 @@ const MaxDiff = 512 << 10
 
 // Existing standalone configurations never silently upload source.
 func Default() bool {
-	for _, name := range []string{"ROOM_SERVER_URL", "ROOM_AUTH_MODE", "ROOM_TOKEN_FILE", "ROOM_CONTROL_PLANE_URL", "ROOM_CREDENTIAL_FILE", "ROOM_TOKEN"} {
-		if _, present := os.LookupEnv(name); present {
+	for _, name := range []string{"SERVER_URL", "AUTH_MODE", "TOKEN_FILE", "CONTROL_PLANE_URL", "CREDENTIAL_FILE", "TOKEN"} {
+		if _, present := settings.Lookup(name); present {
 			return false
 		}
 	}
@@ -38,7 +39,7 @@ func Default() bool {
 var name = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,100}/[a-zA-Z0-9_.-]{1,100}$`)
 
 func repository(ctx context.Context) (string, error) {
-	repo := os.Getenv("ROOM_REPOSITORY")
+	repo := settings.Get("REPOSITORY")
 	if repo == "" {
 		raw, err := exec.CommandContext(ctx, "git", "remote", "get-url", "origin").Output()
 		if err == nil {
@@ -51,7 +52,7 @@ func repository(ctx context.Context) (string, error) {
 		}
 	}
 	if !name.MatchString(repo) {
-		return "", errors.New("set ROOM_REPOSITORY=owner/name or use a GitHub origin")
+		return "", errors.New("set CODE_GUARDRAILS_REPOSITORY=owner/name or use a GitHub origin")
 	}
 	return strings.ToLower(repo), nil
 }
@@ -72,7 +73,7 @@ func credential(ctx context.Context) (session, error) {
 			return s, nil
 		}
 	}
-	return session{}, errors.New("no active workspace session, run roomctl login with Deixic Code installed")
+	return session{}, errors.New("no active workspace session, run code-guardrails login with Deixic Code installed")
 }
 
 type Client struct {
@@ -110,19 +111,19 @@ func (c *Client) call(ctx context.Context, method string, fields ...string) ([]b
 	client := http.Client{Timeout: 20 * time.Second, Transport: c.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("contact Room: %w", err)
+		return nil, fmt.Errorf("contact code guardrails: %w", err)
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("hosted Room %s failed (HTTP %d), check your session and repository grant", method, res.StatusCode)
+		return nil, fmt.Errorf("hosted code guardrails %s failed (HTTP %d), check your session and repository grant", method, res.StatusCode)
 	}
 	if strings.Split(res.Header.Get("Content-Type"), ";")[0] != "application/proto" {
-		return nil, errors.New("unexpected Room response type")
+		return nil, errors.New("unexpected code guardrails response type")
 	}
 	const maxResponse = 2 << 20
 	b, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
 	if err != nil || len(b) > maxResponse {
-		return nil, errors.New("invalid Room response size")
+		return nil, errors.New("invalid code guardrails response size")
 	}
 	return b, nil
 }
@@ -138,21 +139,21 @@ type Result struct {
 }
 
 func (c *Client) Rules(ctx context.Context) (Result, error) {
-	data, err := c.call(ctx, "GetRoomGuardrails")
+	data, err := c.call(ctx, "GetCodeGuardrails")
 	if err != nil {
 		return Result{}, err
 	}
 	snapshot, err := decode(data)
 	if err != nil || len(snapshot.bytes[1]) != 1 {
-		return Result{}, errors.New("no active Room policy for this repository")
+		return Result{}, errors.New("no active code guardrails policy for this repository")
 	}
 	policy, err := decode([]byte(snapshot.bytes[1][0]))
 	if err != nil || policy.numbers[6] != 1 {
-		return Result{}, errors.New("an administrator must grant Room access to this identity")
+		return Result{}, errors.New("an administrator must grant this identity access to code guardrails")
 	}
 	r := Result{Repository: policy.first(1), Version: policy.numbers[2], Mode: policy.first(3), Rules: policy.bytes[4]}
 	if !c.valid(r) || len(r.Rules) == 0 {
-		return Result{}, errors.New("invalid Room policy")
+		return Result{}, errors.New("invalid code guardrails policy")
 	}
 	return r, nil
 }
@@ -165,7 +166,7 @@ func (c *Client) Check(ctx context.Context, diff string) (Result, error) {
 	if diff == "" || len(diff) > MaxDiff || !utf8.ValidString(diff) {
 		return Result{}, errors.New("expected a UTF-8 git diff up to 512 KiB")
 	}
-	data, err := c.call(ctx, "EvaluateRoomDiff", rand.Text(), diff)
+	data, err := c.call(ctx, "EvaluateCodeGuardrailDiff", rand.Text(), diff)
 	if err != nil {
 		return Result{}, err
 	}
@@ -175,13 +176,13 @@ func (c *Client) Check(ctx context.Context, diff string) (Result, error) {
 	}
 	r := Result{Event: e.first(1), Repository: e.first(3), Version: e.numbers[4], Mode: e.first(5), Rules: e.bytes[6], Decision: e.first(9), Digest: e.first(10)}
 	if !c.valid(r) || e.first(2) != "evaluate" || r.Event == "" || r.Digest != fmt.Sprintf("%x", sha256.Sum256([]byte(diff))) || !slices.Contains([]string{"allow", "warn", "block", "indeterminate"}, r.Decision) {
-		return Result{}, errors.New("invalid or unrelated Room decision")
+		return Result{}, errors.New("invalid or unrelated code guardrails decision")
 	}
 	return r, nil
 }
 
-// Only the string, message and unsigned fields from console.v1 RoomRepository,
-// GetRoomGuardrailsResponse and RoomEvent are needed in the standalone module.
+// Only the string, message and unsigned fields from console.v1 CodeGuardrailRepository,
+// GetCodeGuardrailsResponse and CodeGuardrailEvent are needed in the standalone module.
 type message struct {
 	bytes   map[protowire.Number][]string
 	numbers map[protowire.Number]uint64

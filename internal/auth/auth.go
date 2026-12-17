@@ -1,4 +1,4 @@
-// Package auth authenticates Room callers using scoped, opaque bearer tokens.
+// Package auth authenticates Code Guardrails callers using scoped, opaque bearer tokens.
 package auth
 
 import (
@@ -15,7 +15,7 @@ import (
 var ErrUnauthenticated = errors.New("unauthenticated")
 
 // TokenCredentialID returns the non-secret credential identifier embedded in a
-// syntactically valid Room token. It does not authenticate the token.
+// syntactically valid access token. It does not authenticate the token.
 func TokenCredentialID(token string) (string, bool) {
 	id, secret, ok := parseToken(strings.TrimSpace(token))
 	clear(secret)

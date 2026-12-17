@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -50,10 +50,10 @@ func managed(ctx context.Context, args []string) error {
 		if args[1] == "prompt" {
 			event = "UserPromptSubmit"
 		}
-		return writeAdditionalContext(event, fmt.Sprintf("Room %s v%d (%s) checks added lines after edits for %s.", rules.Repository, rules.Version, rules.Mode, strings.Join(rules.Rules, ", ")))
+		return writeAdditionalContext(event, fmt.Sprintf("Code guardrails for %s v%d (%s) check added lines after edits for %s.", rules.Repository, rules.Version, rules.Mode, strings.Join(rules.Rules, ", ")))
 	case hook && args[1] == "post-tool", len(args) == 1 && args[0] == "check", len(args) == 2 && args[0] == "check" && args[1] == "--stdin":
 	default:
-		return errors.New("usage: roomctl login | rules | check [--stdin] | hook <prompt|pre-tool|pre-mcp|post-tool> (configure policies in Code Security or set ROOM_SERVER_URL for standalone)")
+		return errors.New("usage: code-guardrails login | rules | check [--stdin] | hook <prompt|pre-tool|pre-mcp|post-tool> (configure policies in Code Security or set CODE_GUARDRAILS_SERVER_URL for standalone)")
 	}
 	var data []byte
 	if !hook && len(args) == 2 {
@@ -71,7 +71,7 @@ func managed(ctx context.Context, args []string) error {
 	if err != nil {
 		return fail(err)
 	}
-	reason := fmt.Sprintf("Room %s v%d returned %s (%s). Decision %s.", result.Repository, result.Version, result.Decision, strings.Join(result.Rules, ", "), result.Event)
+	reason := fmt.Sprintf("Code guardrails for %s v%d returned %s (%s). Decision %s.", result.Repository, result.Version, result.Decision, strings.Join(result.Rules, ", "), result.Event)
 	blocked := result.Decision == "block" || result.Decision == "indeterminate"
 	if hook {
 		if blocked {

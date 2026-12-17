@@ -6,6 +6,7 @@ room.db-shm
 room.db-wal
 room-credentials.json
 .room/
+.code-guardrails/
 dist/
 coverage.out
 .DS_Store
