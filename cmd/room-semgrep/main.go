@@ -65,6 +65,12 @@ type sourceLocation struct {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--hosted-check" {
+		if err := hostedCheck(os.Stdin, os.Stdout); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 

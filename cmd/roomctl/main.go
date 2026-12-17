@@ -21,6 +21,7 @@ import (
 	"github.com/haasonsaas/room/internal/agentclient"
 	"github.com/haasonsaas/room/internal/auth"
 	"github.com/haasonsaas/room/internal/config"
+	"github.com/haasonsaas/room/internal/hosted"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -35,6 +36,9 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		return usage()
+	}
+	if hosted.Default() && args[0] != "token" {
+		return managed(ctx, args)
 	}
 	cfg := config.Load()
 	if args[0] == "token" {
