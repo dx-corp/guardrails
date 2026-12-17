@@ -8,9 +8,9 @@ mkdir -p "$ROOT/.codex" "$ROOT/.claude"
 cp "$CODE_GUARDRAILS_ROOT/hooks/codex/hooks.json" "$ROOT/.codex/hooks.json"
 cp "$CODE_GUARDRAILS_ROOT/hooks/claude/settings.json" "$ROOT/.claude/settings.json"
 
-echo "Installed Code Guardrails hook templates into:"
+echo "Installed Deixic Guardrails hook templates into:"
 echo "  $ROOT/.codex/hooks.json"
 echo "  $ROOT/.claude/settings.json"
 echo
 echo "Install code-guardrails if needed:"
-echo "  go install github.com/haasonsaas/room/cmd/code-guardrails@latest"
+printf '  cd %q && go install ./cmd/code-guardrails\n' "$CODE_GUARDRAILS_ROOT"

@@ -7,7 +7,7 @@
             "type": "command",
             "command": "code-guardrails hook prompt",
             "timeout": 50,
-            "statusMessage": "Checking code guardrails"
+            "statusMessage": "Checking guardrails"
           }
         ]
       }
@@ -20,7 +20,7 @@
             "type": "command",
             "command": "code-guardrails hook pre-tool",
             "timeout": 50,
-            "statusMessage": "Checking code guardrails"
+            "statusMessage": "Checking guardrails"
           }
         ]
       }
@@ -33,7 +33,7 @@
             "type": "command",
             "command": "code-guardrails hook post-tool",
             "timeout": 50,
-            "statusMessage": "Checking code guardrails on the diff"
+            "statusMessage": "Checking guardrails on the diff"
           }
         ]
       }

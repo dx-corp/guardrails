@@ -17,7 +17,7 @@ import (
 )
 
 func Main() {
-	endpoint := flag.String("endpoint", envOr("MCP_URL", "http://localhost:8788/mcp"), "Code Guardrails MCP endpoint")
+	endpoint := flag.String("endpoint", envOr("MCP_URL", "http://localhost:8788/mcp"), "Deixic Guardrails MCP endpoint")
 	tool := flag.String("tool", "guardrails_analyze_plan", "MCP tool to call")
 	plan := flag.String("plan", "", "Plan text for guardrails_analyze_plan")
 	diff := flag.String("diff", "", "Diff text for guardrails_check_diff")

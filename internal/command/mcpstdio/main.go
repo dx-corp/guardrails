@@ -35,7 +35,7 @@ func run(ctx context.Context) error {
 	}
 	server := roommcp.NewServerWithTokenAndTimeout(cfg.ServerURL, cfg.ControlPlaneURL, token, cfg.ClientTimeout)
 	if err := server.Run(ctx, &mcpsdk.StdioTransport{}); err != nil {
-		return fmt.Errorf("serve code guardrails MCP over stdio: %w", err)
+		return fmt.Errorf("serve guardrails MCP over stdio: %w", err)
 	}
 	return nil
 }

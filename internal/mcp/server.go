@@ -71,7 +71,7 @@ func NewAuthenticatedHandlerWithControlPlaneURLAndTimeout(serverURL, controlPlan
 }
 
 // NewServerWithTokenAndTimeout creates the native MCP server used by trusted
-// local transports such as stdio. The token is applied only to Code Guardrails API calls.
+// local transports such as stdio. The token is applied only to Deixic Guardrails API calls.
 func NewServerWithTokenAndTimeout(serverURL, controlPlaneURL, token string, timeout time.Duration) *mcpsdk.Server {
 	h := &Handler{
 		client:          agentclient.NewAuthenticatedWithTimeout(strings.TrimRight(serverURL, "/"), agentclient.DefaultCachePath(), token, timeout),
@@ -95,12 +95,12 @@ func (h *Handler) server() *mcpsdk.Server {
 		Name:    "code-guardrails",
 		Version: "dev",
 	}, &mcpsdk.ServerOptions{
-		Instructions: "Code guardrails check coding-agent changes. Call guardrails_analyze_plan before implementation choices and guardrails_check_diff after edits.",
+		Instructions: "Deixic Guardrails checks coding-agent changes. Call guardrails_analyze_plan before implementation choices and guardrails_check_diff after edits.",
 	})
 
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        "guardrails_get_rules",
-		Description: "Fetch the active code guardrails ruleset for this repository and agent context.",
+		Description: "Fetch the active guardrails ruleset for this repository and agent context.",
 	}, h.getRules)
 
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
@@ -115,7 +115,7 @@ func (h *Handler) server() *mcpsdk.Server {
 
 	mcpsdk.AddTool(server, &mcpsdk.Tool{
 		Name:        "guardrails_open_policy_control",
-		Description: "Open the authenticated Code Guardrails control plane for a human-only block, pause, or rollback action. This tool never mutates policy.",
+		Description: "Open the authenticated Deixic Guardrails control plane for a human-only block, pause, or rollback action. This tool never mutates policy.",
 	}, h.openPolicyControl)
 
 	return server
@@ -329,7 +329,7 @@ func (h *Handler) openPolicyControl(ctx context.Context, request *mcpsdk.CallToo
 	}
 	receipt := &roomv1.McpElicitationReceipt{Id: id, PolicyCandidateId: input.CandidateID, Mode: roomv1.McpElicitationMode_MCP_ELICITATION_MODE_URL, Purpose: roomv1.McpElicitationPurpose_MCP_ELICITATION_PURPOSE_POLICY_CONTROL, TargetRolloutStage: stage, ExpectedCandidateUpdatedAt: expectedUpdatedAt}
 	elicitation := &elicitationOutput{Required: true, Mode: "url", Purpose: "policy_control", ElicitationID: id, HandoffURL: handoffURL}
-	output := toolOutput{Summary: "Code guardrails policy control requires an authenticated human operator. Opening the URL does not mutate policy.", Elicitation: elicitation}
+	output := toolOutput{Summary: "Deixic Guardrails policy control requires an authenticated human operator. Opening the URL does not mutate policy.", Elicitation: elicitation}
 	if !supportsURLElicitation(request) {
 		receipt.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_UNSUPPORTED
 		elicitation.Action = "unsupported"
@@ -346,7 +346,7 @@ func (h *Handler) openPolicyControl(ctx context.Context, request *mcpsdk.CallToo
 	}
 	elicitation.OfferAuditEventID = offerOutput.AuditEventID
 	receipt.OfferAuditEventId = offerOutput.AuditEventID
-	response, elicitErr := request.Session.Elicit(ctx, &mcpsdk.ElicitParams{Mode: "url", Message: "Open Code Guardrails to complete this human-only policy action with an authenticated human-operator credential.", URL: handoffURL, ElicitationID: id})
+	response, elicitErr := request.Session.Elicit(ctx, &mcpsdk.ElicitParams{Mode: "url", Message: "Open Deixic Guardrails to complete this human-only policy action with an authenticated human-operator credential.", URL: handoffURL, ElicitationID: id})
 	if elicitErr != nil || response == nil {
 		receipt.Action = roomv1.McpElicitationAction_MCP_ELICITATION_ACTION_ERROR
 		elicitation.Action = "error"
@@ -389,7 +389,7 @@ func (h *Handler) elicitEvaluationResolution(ctx context.Context, request *mcpsd
 	receipt.OfferAuditEventId = offerOutput.AuditEventID
 	response, elicitErr := request.Session.Elicit(ctx, &mcpsdk.ElicitParams{
 		Mode:    "form",
-		Message: "Code guardrails need a typed next step before this evaluation can be resolved.",
+		Message: "Deixic Guardrails needs a typed next step before this evaluation can be resolved.",
 		RequestedSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -541,7 +541,7 @@ func (i ruleInput) context() *roomv1.EvaluationContext {
 
 func rulesetOutput(ruleset *roomv1.RulesetVersion, provenance agentclient.RulesetProvenance) toolOutput {
 	if ruleset == nil {
-		return toolOutput{Summary: "Code guardrails have no active ruleset."}
+		return toolOutput{Summary: "No Guardrails policy is active."}
 	}
 	rules := make([]ruleOutput, 0, len(ruleset.GetRules()))
 	for _, rule := range ruleset.GetRules() {
@@ -560,9 +560,9 @@ func rulesetOutput(ruleset *roomv1.RulesetVersion, provenance agentclient.Rulese
 	}
 	sort.Slice(rules, func(i, j int) bool { return rules[i].ID < rules[j].ID })
 	provenanceOutput := rulesetProvenance(provenance)
-	summary := fmt.Sprintf("Code guardrails active ruleset %s v%d contains %d rule(s).", ruleset.GetId(), ruleset.GetVersion(), len(rules))
+	summary := fmt.Sprintf("Deixic Guardrails active ruleset %s v%d contains %d rule(s).", ruleset.GetId(), ruleset.GetVersion(), len(rules))
 	if provenance.Stale {
-		summary = fmt.Sprintf("Code guardrails cached advisory ruleset %s v%d contains %d rule(s); live server state was unavailable.", ruleset.GetId(), ruleset.GetVersion(), len(rules))
+		summary = fmt.Sprintf("Deixic Guardrails cached advisory ruleset %s v%d contains %d rule(s); live server state was unavailable.", ruleset.GetId(), ruleset.GetVersion(), len(rules))
 	}
 	if provenance.Warning != "" {
 		summary += " Warning: " + provenance.Warning + "."
@@ -595,7 +595,7 @@ func rulesetOutput(ruleset *roomv1.RulesetVersion, provenance agentclient.Rulese
 
 func evaluationOutput(result *roomv1.EvaluationResult) toolOutput {
 	if result == nil {
-		return toolOutput{Decision: "indeterminate", Blocking: true, Summary: "Code guardrails decision: indeterminate. No evaluation result was returned."}
+		return toolOutput{Decision: "indeterminate", Blocking: true, Summary: "Deixic Guardrails decision: indeterminate. No evaluation result was returned."}
 	}
 	matches := make([]matchOutput, 0, len(result.GetMatches()))
 	for _, match := range result.GetMatches() {
@@ -634,7 +634,7 @@ func evaluationOutput(result *roomv1.EvaluationResult) toolOutput {
 
 func summarizeEvaluation(output toolOutput) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Code guardrails decision: %s", output.Decision)
+	fmt.Fprintf(&b, "Deixic Guardrails decision: %s", output.Decision)
 	if output.HighestSeverity != "" && output.HighestSeverity != "unspecified" {
 		fmt.Fprintf(&b, " (%s)", output.HighestSeverity)
 	}

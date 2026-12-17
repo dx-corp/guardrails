@@ -1,6 +1,6 @@
 # Rules and MCP policy
 
-Rules select typed analyzer signals. Code guardrails convert the exact legacy v1 check
+Rules select typed analyzer signals. Deixic Guardrails converts the exact legacy v1 check
 identifiers they previously shipped into typed signals during import or update;
 unknown/free-form checks are rejected rather than executed as text policy.
 

@@ -1,4 +1,4 @@
-// Package hosted is the repository-scoped client for Code Guardrails in the managed Deixic API.
+// Package hosted is the repository-scoped client for Deixic Guardrails in the managed Deixic API.
 package hosted
 
 import (
@@ -73,7 +73,7 @@ func credential(ctx context.Context) (session, error) {
 			return s, nil
 		}
 	}
-	return session{}, errors.New("no active workspace session, run code-guardrails login with Deixic Code installed")
+	return session{}, errors.New("no active workspace session, run deixic guardrails login or code-guardrails login with Deixic Code installed")
 }
 
 type Client struct {
@@ -111,19 +111,19 @@ func (c *Client) call(ctx context.Context, method string, fields ...string) ([]b
 	client := http.Client{Timeout: 20 * time.Second, Transport: c.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("contact code guardrails: %w", err)
+		return nil, fmt.Errorf("contact guardrails: %w", err)
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("hosted code guardrails %s failed (HTTP %d), check your session and repository grant", method, res.StatusCode)
+		return nil, fmt.Errorf("hosted guardrails %s failed (HTTP %d), check your session and repository grant", method, res.StatusCode)
 	}
 	if strings.Split(res.Header.Get("Content-Type"), ";")[0] != "application/proto" {
-		return nil, errors.New("unexpected code guardrails response type")
+		return nil, errors.New("unexpected guardrails response type")
 	}
 	const maxResponse = 2 << 20
 	b, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
 	if err != nil || len(b) > maxResponse {
-		return nil, errors.New("invalid code guardrails response size")
+		return nil, errors.New("invalid guardrails response size")
 	}
 	return b, nil
 }
@@ -145,15 +145,15 @@ func (c *Client) Rules(ctx context.Context) (Result, error) {
 	}
 	snapshot, err := decode(data)
 	if err != nil || len(snapshot.bytes[1]) != 1 {
-		return Result{}, errors.New("no active code guardrails policy for this repository")
+		return Result{}, errors.New("no active guardrails policy for this repository")
 	}
 	policy, err := decode([]byte(snapshot.bytes[1][0]))
 	if err != nil || policy.numbers[6] != 1 {
-		return Result{}, errors.New("an administrator must grant this identity access to code guardrails")
+		return Result{}, errors.New("an administrator must grant this identity access to guardrails")
 	}
 	r := Result{Repository: policy.first(1), Version: policy.numbers[2], Mode: policy.first(3), Rules: policy.bytes[4]}
 	if !c.valid(r) || len(r.Rules) == 0 {
-		return Result{}, errors.New("invalid code guardrails policy")
+		return Result{}, errors.New("invalid guardrails policy")
 	}
 	return r, nil
 }
@@ -176,7 +176,7 @@ func (c *Client) Check(ctx context.Context, diff string) (Result, error) {
 	}
 	r := Result{Event: e.first(1), Repository: e.first(3), Version: e.numbers[4], Mode: e.first(5), Rules: e.bytes[6], Decision: e.first(9), Digest: e.first(10)}
 	if !c.valid(r) || e.first(2) != "evaluate" || r.Event == "" || r.Digest != fmt.Sprintf("%x", sha256.Sum256([]byte(diff))) || !slices.Contains([]string{"allow", "warn", "block", "indeterminate"}, r.Decision) {
-		return Result{}, errors.New("invalid or unrelated code guardrails decision")
+		return Result{}, errors.New("invalid or unrelated guardrails decision")
 	}
 	return r, nil
 }

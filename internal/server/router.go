@@ -120,7 +120,7 @@ func New(service *app.Service, optionValues ...Option) http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		resp, err := service.PublishRuleset(r.Context(), connect.NewRequest(&roomv1.PublishRulesetRequest{Author: "dashboard", Notes: "Published from the Code Guardrails dashboard"}))
+		resp, err := service.PublishRuleset(r.Context(), connect.NewRequest(&roomv1.PublishRulesetRequest{Author: "dashboard", Notes: "Published from the Deixic Guardrails dashboard"}))
 		writeProtoJSON(w, message(resp), err)
 	})))
 	mux.Handle("/api/evaluate", protectedHandler(settings, auth.RoleAgent, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

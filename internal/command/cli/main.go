@@ -255,7 +255,7 @@ func enforceMCPPreTool(ctx context.Context, service roomv1connect.AgentRulesServ
 	}
 	return true, writeJSON(map[string]any{"hookSpecificOutput": map[string]any{
 		"hookEventName": "PreToolUse", "permissionDecision": "deny",
-		"permissionDecisionReason": "Code guardrails MCP policy: " + response.Msg.GetDecision().GetReasonCode(),
+		"permissionDecisionReason": "Deixic Guardrails MCP policy: " + response.Msg.GetDecision().GetReasonCode(),
 	}})
 }
 
@@ -356,7 +356,7 @@ func uniqueNonEmpty(values []string) []string {
 
 func writeHookDecision(kind string, result *roomv1.EvaluationResult) error {
 	if result == nil {
-		return hookFailure(kind, errors.New("empty evaluation from code guardrails"))
+		return hookFailure(kind, errors.New("empty evaluation from guardrails"))
 	}
 	if result.GetDecision() == roomv1.Decision_DECISION_ALLOW {
 		return nil
@@ -413,7 +413,7 @@ func writeAdditionalContext(event, message string) error {
 
 func summarize(result *roomv1.EvaluationResult) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Code guardrails decision %s; matched %d rule(s).", result.GetDecision(), len(result.GetMatches()))
+	fmt.Fprintf(&b, "Deixic Guardrails decision %s; matched %d rule(s).", result.GetDecision(), len(result.GetMatches()))
 	for _, match := range result.GetMatches() {
 		fmt.Fprintf(&b, "\n- %s [%s]: %s", match.GetRuleId(), match.GetSeverity().String(), match.GetMessage())
 	}
@@ -431,7 +431,7 @@ func summarize(result *roomv1.EvaluationResult) string {
 
 func hookFailure(kind string, err error) error {
 	if !strings.EqualFold(settings.Get("HOOK_FAIL_OPEN"), "true") {
-		reason := "Code guardrails unavailable (fail closed): " + err.Error()
+		reason := "Deixic Guardrails unavailable (fail closed): " + err.Error()
 		if kind != "pre-tool" && kind != "pre-mcp" {
 			return writeJSON(map[string]any{"decision": "block", "reason": reason})
 		}
@@ -443,7 +443,7 @@ func hookFailure(kind string, err error) error {
 			},
 		})
 	}
-	fmt.Fprintln(os.Stderr, "code guardrails hook fail-open warning:", err)
+	fmt.Fprintln(os.Stderr, "guardrails hook fail-open warning:", err)
 	return nil
 }
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Code guardrails separate authority, analysis, and policy evaluation.
+Deixic Guardrails separates authority, analysis, and policy evaluation.
 
 ```text
 admin credential -> rule/MCP policy publication -> immutable scoped ruleset
@@ -24,7 +24,7 @@ narrow scoped rules. Missing, partial, invalid, or untrusted analysis produces
 
 MCP governance likewise consumes typed identity. Direct proxies can provide
 transport-verified server/tool identity; hook adapters must use explicit provider
-bindings. Code guardrails never split or interpret display names such as
+bindings. Deixic Guardrails never splits or interprets display names such as
 `mcp__server__tool`.
 
 Review intelligence follows the same boundary. Presentation fields such as the

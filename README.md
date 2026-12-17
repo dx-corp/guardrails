@@ -1,20 +1,28 @@
-# Code Guardrails
+# Deixic Guardrails
 
-Code guardrails check coding-agent changes against repository policies. The CLI and
+Deixic Guardrails checks changes made by coding agents against your repository policies. The CLI and
 stdio MCP server default to Deixic and use your signed-in workspace.
 
 ## Hosted quick start
 
-1. Install Deixic Code and build the CLI with `go install ./cmd/code-guardrails ./cmd/code-guardrails-mcp`.
-   Run `code-guardrails login` if you need to sign in with a device code.
-2. In [Code Security](https://app.deixic.com/code-security), open **Code Guardrails**.
+Install Deixic Code for sign-in. In Mono, run `make deixic-install` and add
+`.local/bin` to your PATH. This installs `deixic`, the checker and the MCP server.
+
+From the [public repository](https://github.com/dx-corp/guardrails), run
+`go install ./cmd/code-guardrails ./cmd/code-guardrails-mcp` and put Go’s bin
+directory on your PATH. If you do not have the Deixic CLI, use
+`code-guardrails` in place of `deixic guardrails` in the commands below.
+Both run the same checker.
+
+1. Run `deixic guardrails login` if you need to sign in with a device code.
+2. In [Code Security](https://app.deixic.com/code-security), open **Guardrails**.
    A workspace admin can open a GitHub repository by owner/name, publish a
    policy in audit, warn or block mode and grant access to a Deixic subject.
    The first publisher receives access. Restoring a version leaves grants alone.
-3. In a checkout with a GitHub origin, run `code-guardrails rules` and `code-guardrails check`.
+3. In a checkout with a GitHub origin, run `deixic guardrails rules` and `deixic guardrails check`.
    To target an explicit policy, set `CODE_GUARDRAILS_REPOSITORY=owner/name`.
    Check sends the tracked diff against HEAD (including staged changes) to
-   Deixic. For a specific patch use `git diff --cached | code-guardrails check --stdin`.
+   Deixic. For a specific patch use `git diff --cached | deixic guardrails check --stdin`.
    Review changes before sending them. Untracked files are outside the default diff, and
    the check names them.
    The repository name selects policy. It does not verify GitHub provenance.
@@ -22,18 +30,18 @@ stdio MCP server default to Deixic and use your signed-in workspace.
    `guardrails_check_diff`. The bundled hooks provide rule context before edits and
    evaluate the tracked diff after edits. They do not submit prompt or tool inputs.
    Check **Activity** for decision IDs and matched rules. Ask Dex for the
-   repository's recent code guardrail decisions using its workspace read.
+   repository's recent Guardrails decisions using its workspace read.
 
 Hosted checks cover recognized token patterns, direct Go SQL concatenation
 with HTTP request values and unsafe Rust additions missing a preceding
 `// SAFETY:` comment. These added-line checks accept UTF-8 Git patches up to
 512 KiB. They do not run a full repository scan. A block, indeterminate result
-or unavailable check makes `code-guardrails check` exit unsuccessfully. Deixic records
+or unavailable check makes `deixic guardrails check` exit unsuccessfully. Deixic records
 the decision and input digest without storing the patch in policy history.
 
-## Self-hosted Code Guardrails
+## Self-hosted Deixic Guardrails
 
-Code Guardrails was previously named Room. Former command names (`roomctl`, `roomd`,
+Earlier releases were named Room and Code Guardrails. Former command names (`roomctl`, `roomd`,
 `room-mcp`, `room-mcp-stdio`, `room-mcp-call`, `room-semgrep`) and `ROOM_*` settings
 still work. A `CODE_GUARDRAILS_*` setting wins when both are set. MCP tools now
 start with `guardrails_`, so update any tool allowlist. The Go module path, the
@@ -48,8 +56,8 @@ MCP identities; and records durable audit events.
 
 ```mermaid
 flowchart LR
-    Agent["Coding agent"] --> MCP["Code Guardrails MCP"]
-    MCP --> API["Code Guardrails control plane"]
+    Agent["Coding agent"] --> MCP["Deixic Guardrails MCP"]
+    MCP --> API["Deixic Guardrails control plane"]
     API --> Analyzer["Trusted analyzer"]
     API --> DB[("SQLite audit and policy store")]
     Operator["Human operator"] --> Dashboard["Dashboard"]
@@ -112,7 +120,7 @@ See the [analyzer contract](docs/analyzer.md#semgrep-adapter) for the required
 
 ## Review intelligence
 
-Code guardrails record review claims and outcomes as typed evidence. Replays measure
+Deixic Guardrails records review claims and outcomes as typed evidence. Replays measure
 candidate precision and recall before each rollout promotion.
 
 ```mermaid
@@ -142,7 +150,7 @@ same scoped agent bearer credential; the sidecar validates and forwards each
 request's credential, and binds MCP sessions to that principal. `code-guardrails-mcp-call`
 reads `CODE_GUARDRAILS_TOKEN_FILE` for the caller.
 
-Code guardrails use MCP elicitation only from typed evaluation state. A blocking
+Deixic Guardrails uses MCP elicitation only from typed evaluation state. A blocking
 evaluation with required checks, evidence, remediation, or analyzer gaps can
 offer a closed-choice form (`revise`, `run_required_checks`,
 `provide_evidence`, or `open_control_plane`). Allow decisions and blocking
@@ -173,7 +181,7 @@ For reliable native Codex tool discovery, prefer the `code-guardrails-mcp` entry
 through a Codex plugin. It reads the agent token from a private
 `CODE_GUARDRAILS_TOKEN_FILE`, so the Codex GUI process does not need to inherit a bearer
 token environment variable. Because the stdio server is Codex's direct MCP
-peer, code guardrails form and URL elicitations render in the native Codex UI.
+peer, guardrails form and URL elicitations render in the native Codex UI.
 
 ```bash
 go build -o ~/.local/bin/code-guardrails-mcp ./cmd/code-guardrails-mcp
@@ -256,7 +264,7 @@ and MCP. Clients must trust the server host with that bearer. Use HTTPS for
 remote connections. Replace expired tokens and restart long-running stdio
 clients that read the file on startup.
 
-Each subject has one code guardrails role. All need console:read. Admin and reviewer
+Each subject has one guardrails role. All need console:read. Admin and reviewer
 require a direct human session and console:write. Admin also needs a live
 workspace admin or owner role. Agent tokens can only use an agent grant.
 Delegation and service tokens are refused. Role edits take effect on the next
