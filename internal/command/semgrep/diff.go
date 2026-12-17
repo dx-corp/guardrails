@@ -60,7 +60,7 @@ func parseDiff(diff []byte) (diffArtifact, error) {
 				if !oldOK || !newOK || oldHeaderPath != newHeaderPath {
 					return diffArtifact{}, errors.New("renames and malformed diff headers are unsupported")
 				}
-				path, oldPath, sectionPath, sawOld, sawTarget, sawHunk = "", "", oldHeaderPath, false, false, false
+				path, oldPath, sectionPath, sawOld, sawTarget, sawHunk, newLine = "", "", oldHeaderPath, false, false, false, 0
 				sawSection = true
 				continue
 			}
@@ -114,7 +114,7 @@ func parseDiff(diff []byte) (diffArtifact, error) {
 				if err != nil {
 					return diffArtifact{}, errors.New("hunk count is invalid")
 				}
-				newLine, err = strconv.Atoi(match[3])
+				start, err := strconv.Atoi(match[3])
 				if err != nil {
 					return diffArtifact{}, errors.New("hunk line is invalid")
 				}
@@ -122,6 +122,15 @@ func parseDiff(diff []byte) (diffArtifact, error) {
 				if err != nil {
 					return diffArtifact{}, errors.New("hunk count is invalid")
 				}
+				if newRemaining == 0 {
+					// A hunk without new lines names the line before it.
+					start++
+				}
+				// A later hunk must not replace lines an earlier one added.
+				if start < newLine {
+					return diffArtifact{}, errors.New("hunks overlap")
+				}
+				newLine = start
 				inHunk, sawHunk = true, true
 				continue
 			}

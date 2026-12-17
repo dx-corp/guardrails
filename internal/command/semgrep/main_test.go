@@ -332,8 +332,18 @@ func TestAdapterKillsSemgrepProcessGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
+	// Cancel once the child is running: a fixed delay can end before a busy
+	// machine has started it.
+	go func() {
+		for ctx.Err() == nil {
+			if data, err := os.ReadFile(pidFile); err == nil && strings.HasSuffix(string(data), "\n") {
+				cancel()
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
 	diff := []byte("diff --git a/main.go b/main.go\n--- /dev/null\n+++ b/main.go\n@@ -0,0 +1 @@\n+package main\n")
 	response := adapter.analyze(ctx, requestFor(repository, config, semgrep, diff))
 	if response.Status != failedStatus || response.FailureCode != "semgrep_failed" {

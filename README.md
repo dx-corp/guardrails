@@ -15,7 +15,8 @@ stdio MCP server default to Deixic and use your signed-in workspace.
    To target an explicit policy, set `CODE_GUARDRAILS_REPOSITORY=owner/name`.
    Check sends the tracked diff against HEAD (including staged changes) to
    Deixic. For a specific patch use `git diff --cached | code-guardrails check --stdin`.
-   Review changes before sending them. Untracked files are outside the default diff.
+   Review changes before sending them. Untracked files are outside the default diff, and
+   the check names them.
    The repository name selects policy. It does not verify GitHub provenance.
 4. Run `code-guardrails-mcp` from the same checkout for `guardrails_get_rules` and
    `guardrails_check_diff`. The bundled hooks provide rule context before edits and
