@@ -52,5 +52,8 @@ jobs:
           echo "core=$core" >> "$GITHUB_OUTPUT"
       - name: Run real semgrep-core tests
         env:
-          ROOM_SEMGREP_CORE: ${{ steps.semgrep.outputs.core }}
-        run: go test -tags=semgrep_integration ./cmd/room-semgrep
+          CODE_GUARDRAILS_SEMGREP_CORE: ${{ steps.semgrep.outputs.core }}
+        run: |
+          package=./internal/command/semgrep
+          go test -tags=semgrep_integration -list '^TestSemgrepCoreIntegration' "$package" | grep '^TestSemgrepCoreIntegration'
+          go test -v -tags=semgrep_integration "$package"
