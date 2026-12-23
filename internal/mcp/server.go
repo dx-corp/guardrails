@@ -95,7 +95,10 @@ func (h *Handler) server() *mcpsdk.Server {
 		Name:    "code-guardrails",
 		Version: "dev",
 	}, &mcpsdk.ServerOptions{
-		Instructions: "Deixic Guardrails checks coding-agent changes. Call guardrails_analyze_plan before implementation choices and guardrails_check_diff after edits.",
+		// Form and URL prompts use Session.Elicit while handling a tool call.
+		// The 2026-07-28 protocol requires returning InputRequests instead.
+		SupportedProtocolVersions: []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"},
+		Instructions:              "Deixic Guardrails checks coding-agent changes. Call guardrails_analyze_plan before implementation choices and guardrails_check_diff after edits.",
 	})
 
 	mcpsdk.AddTool(server, &mcpsdk.Tool{

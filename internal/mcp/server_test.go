@@ -357,6 +357,9 @@ func TestNativeServerFactoryForwardsTypedElicitation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close() }()
+	if got := session.InitializeResult().ProtocolVersion; got != "2025-11-25" {
+		t.Fatalf("expected newest protocol supporting in-call prompts, negotiated %q", got)
+	}
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil || len(tools.Tools) != 4 {
 		t.Fatalf("native tools = %d, err = %v", len(tools.Tools), err)
