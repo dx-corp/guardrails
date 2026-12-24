@@ -7,7 +7,7 @@ require (
 	connectrpc.com/grpcreflect v1.3.1
 	github.com/dx-corp/deixic-go v0.0.0-20261216070442-f4ae3c4b0927
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	go.yaml.in/yaml/v3 v3.0.4
+	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/sys v0.49.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.64.0

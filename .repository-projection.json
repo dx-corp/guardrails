@@ -3,11 +3,11 @@
   "projection": "guardrails",
   "projectionSchemaVersion": 1,
   "sourceRepository": "dx-corp/mono",
-  "sourceSha": "219e2512712cabe7c891d109afe46fa55ac4c6a3",
+  "sourceSha": "e44df77e0522f10300cd2942f3f7d643557182d0",
   "destinationRepository": "dx-corp/guardrails",
-  "priorProjectedBase": "57e7037164bf2e44575fc5455412cfc31e47039c",
+  "priorProjectedBase": "0898f7adf214857801295c5bccba01dc8d2f6247",
   "definitionDigest": "00cce68b4fa1c3ad39a61febecc9c46d4b1d39cad0fbe9bfbf45badc7a047145",
   "toolDigest": "010dd7c7d8b3e3dd86ec71915d672e42a14ae66f",
-  "contentDigest": "504f11798a051bb0d5e3c04e84ab268f4a9c97dc2e1898a2ba537f5c5f0c2797",
+  "contentDigest": "c38a3c45bafbcd56f5a4fc379a8cc7e050c81500ca99a03306ad69d1c90cb9f8",
   "publicationEligible": true
 }
